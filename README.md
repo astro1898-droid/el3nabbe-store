@@ -1,1 +1,9 @@
-# el3nabbe-store
+# العنابي للعطور — el3nabbe-store
+
+React + Vite + Tailwind، منشور على Vercel ومربوط بـ Supabase.
+
+- بيانات العطور والأسعار والعروض: `src/data.js` (غيّر `OFFER_ENDS` لتاريخ نهاية العرض؛ القسم بيختفي لوحده بعده).
+- الصور: `public/img/` (الزجاجات في `public/img/bottles/<slug>.webp`).
+- متغيرات Vercel المطلوبة: `VITE_SUPABASE_URL` و `VITE_SUPABASE_ANON_KEY`.
+- جداول Supabase المستخدمة: `profiles`, `orders`, `points_ledger`, `site_visits`.
+- `npm run build` بيعمل `public/sitemap.xml` تلقائيًا.

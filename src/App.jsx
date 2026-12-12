@@ -1,1275 +1,931 @@
-import React, { useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
-import { 
-  Award, Gift, Share2, Sparkles, ShoppingBag, 
-  LogOut, Users, Eye, ShieldCheck, Flame, 
-  X, Plus, Minus, Send, Compass, Globe, Moon, Sun, 
-  RefreshCw, Clock, CheckCircle2, ChevronDown, Package
+import { PERFUMES, STORE, SIZES, OFFERS, OFFER_ENDS, BESTSELLER, NEW_ARRIVALS, REVIEWS, EN, bySlug, minPrice } from './data';
+import { noteEn } from './notes-en';
+import {
+  ShoppingBag, X, Plus, Minus, Search, Sun, Moon, Award, Compass, Package, LogOut,
+  MessageCircle, Instagram, Truck, Clock, Wallet, Check, ChevronLeft, Sparkles, RefreshCw, Gift,
 } from 'lucide-react';
 
-const STORE_WHATSAPP_NUMBER = "201110192901";
+/* ---------- أدوات عامة ---------- */
+const Ctx = createContext(null);
+const useApp = () => useContext(Ctx);
+const POINT_VALUE = 0.5; // كل نقطة = نص جنيه
+const POINT_RATE = 0.1; // بتكسب ١٠٪ من قيمة الطلب نقاط
 
-// قائمة العطور الاحترافية مع صور زجاجات عطور نقية (بدون أشخاص أو كريمات)
-const PERFUMES = [
-  // قسم الرجال
-  {
-    id: 1,
-    name: "Imperial Valley",
-    nameAr: "إمبريال فالي",
-    brand: "Gissah",
-    category: "men",
-    family: "leather_oriental",
-    occasion: "luxury",
-    season: "all",
-    tagAr: "ملكي فاخر",
-    tagEn: "Royal Signature",
-    notesAr: "دافانا، برغموت إيطالي، فلفل وردي، عنبر، عود أبيض",
-    notesEn: "Davana, Italian Bergamot, Pink Pepper, Amber, White Oud",
-    image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 450, "50ml": 680, "100ml": 980, "tester": 250 }
-  },
-  {
-    id: 2,
-    name: "Bleu de Chanel",
-    nameAr: "بلو دي شانيل",
-    brand: "Chanel",
-    category: "men",
-    family: "fresh_woody",
-    occasion: "daily_office",
-    season: "summer",
-    tagAr: "الأكثر مبيعاً",
-    tagEn: "Iconic Fresh",
-    notesAr: "جريب فروت، ليمون، نعناع، خشب الأرز، صندل",
-    notesEn: "Grapefruit, Lemon, Mint, Cedarwood, Sandalwood",
-    image: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 420, "50ml": 620, "100ml": 890, "tester": 220 }
-  },
-  {
-    id: 3,
-    name: "Prada Luna Rossa Black",
-    nameAr: "برادا بلاك",
-    brand: "Prada",
-    category: "men",
-    family: "amber_powdery",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "غامض ودافئ",
-    tagEn: "Dark & Warm",
-    notesAr: "برغموت، أنجليكا، باتشولي، عنبر، كومارين",
-    notesEn: "Bergamot, Angelica, Patchouli, Amber, Coumarin",
-    image: "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 400, "50ml": 600, "100ml": 850, "tester": 200 }
-  },
-  {
-    id: 4,
-    name: "Creed Aventus",
-    nameAr: "كريد أفينتوس",
-    brand: "Creed",
-    category: "men",
-    family: "fruity_smoky",
-    occasion: "luxury",
-    season: "all",
-    tagAr: "عطر الملوك",
-    tagEn: "Legendary",
-    notesAr: "أناناس، بتولا مدخنة، كشمش أسود، مسك نقي",
-    notesEn: "Pineapple, Smoky Birch, Blackcurrant, Rich Musk",
-    image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 550, "50ml": 790, "100ml": 1150, "tester": 280 }
-  },
-  {
-    id: 5,
-    name: "Sauvage Elixir",
-    nameAr: "سوفاج إلكسير",
-    brand: "Dior",
-    category: "men",
-    family: "spicy_deep",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "ثبات وفوحان جبار",
-    tagEn: "Beast Mode",
-    notesAr: "جوزة الطيب، قرفة، هيل، لافندر فرنسي، عرق سوس",
-    notesEn: "Nutmeg, Cinnamon, Cardamom, French Lavender, Licorice",
-    image: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 500, "50ml": 750, "100ml": 1050, "tester": 260 }
-  },
-  {
-    id: 6,
-    name: "Oud Wood",
-    nameAr: "عود وود",
-    brand: "Tom Ford",
-    category: "men",
-    family: "leather_oriental",
-    occasion: "luxury",
-    season: "winter",
-    tagAr: "عود مدخن فاخر",
-    tagEn: "Smoky Oud",
-    notesAr: "خشب العود النادر، خشب الورد، هيل، حبوب التونكا",
-    notesEn: "Rare Agarwood, Rosewood, Cardamom, Tonka Bean",
-    image: "https://images.unsplash.com/photo-1615397349754-cfa2066a298e?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 520, "50ml": 780, "100ml": 1100, "tester": 270 }
-  },
-  {
-    id: 7,
-    name: "The Most Wanted",
-    nameAr: "ذا موست وانتد",
-    brand: "Azzaro",
-    category: "men",
-    family: "gourmand_sweet",
-    occasion: "dating",
-    season: "winter",
-    tagAr: "سلاح المواعيد",
-    tagEn: "Date Weapon",
-    notesAr: "حب الهال، توفي مكرمل، فانيليا البوربون",
-    notesEn: "Cardamom, Caramel Toffee, Bourbon Vanilla",
-    image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 390, "50ml": 580, "100ml": 820, "tester": 200 }
-  },
-  {
-    id: 8,
-    name: "9 PM",
-    nameAr: "ناين بي إم",
-    brand: "Afnan",
-    category: "men",
-    family: "gourmand_sweet",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "جاذبية السهرات",
-    tagEn: "Night Magnet",
-    notesAr: "تفاح أحمر، قرفة دافئة، لافندر بري، فانيليا ناعمة",
-    notesEn: "Red Apple, Warm Cinnamon, Wild Lavender, Vanilla",
-    image: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 320, "50ml": 480, "100ml": 680, "tester": 160 }
-  },
-  {
-    id: 9,
-    name: "Invictus",
-    nameAr: "إنفكتوس",
-    brand: "Paco Rabanne",
-    category: "men",
-    family: "fresh_aquatic",
-    occasion: "daily_office",
-    season: "summer",
-    tagAr: "انتعاش البطولة",
-    tagEn: "Victory Fresh",
-    notesAr: "نوتات بحرية، جريب فروت، ورق الغار، خشب الغاياك",
-    notesEn: "Marine Accords, Grapefruit, Bay Leaf, Guaiac Wood",
-    image: "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 380, "50ml": 560, "100ml": 790, "tester": 190 }
-  },
-  {
-    id: 10,
-    name: "Ultra Male",
-    nameAr: "ألترا ميل",
-    brand: "Jean Paul Gaultier",
-    category: "men",
-    family: "gourmand_sweet",
-    occasion: "dating",
-    season: "winter",
-    tagAr: "سيد السهرات",
-    tagEn: "Party King",
-    notesAr: "كمثرى مقرمشة، لافندر، نعناع، فانيليا سوداء",
-    notesEn: "Crisp Pear, Lavender, Mint, Black Vanilla",
-    image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 420, "50ml": 630, "100ml": 880, "tester": 220 }
-  },
-  {
-    id: 11,
-    name: "Stronger With You Intensely",
-    nameAr: "سترونجر ويذ يو إنتنسلي",
-    brand: "Armani",
-    category: "men",
-    family: "gourmand_sweet",
-    occasion: "dating",
-    season: "winter",
-    tagAr: "دفء الشتاء الأول",
-    tagEn: "Winter Warmth",
-    notesAr: "فلفل وردي، توفي دسم، قرفة، جلد الغزال، فانيليا",
-    notesEn: "Pink Pepper, Toffee, Cinnamon, Suede, Rich Vanilla",
-    image: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 450, "50ml": 660, "100ml": 920, "tester": 240 }
-  },
-  {
-    id: 12,
-    name: "Black XS For Men",
-    nameAr: "بلاك إكس إس رجالي",
-    brand: "Paco Rabanne",
-    category: "men",
-    family: "fruity_sweet",
-    occasion: "dating",
-    season: "winter",
-    tagAr: "روك أند رول",
-    tagEn: "Rebel Charm",
-    notesAr: "ليمون كالابريا، حلوى البرالين، قرفة، عنبر أسود",
-    notesEn: "Calabrian Lemon, Praline, Cinnamon, Black Amber",
-    image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 380, "50ml": 550, "100ml": 780, "tester": 190 }
-  },
+const toLatinDigits = (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const cleanPhone = (s) => toLatinDigits(s).replace(/\D/g, '').replace(/^20(?=1)/, '0');
+const isEgMobile = (s) => /^01[0125]\d{8}$/.test(cleanPhone(s));
+const waLink = (text) => `https://wa.me/${STORE.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+const fmt = (n, lang) => (lang === 'ar' ? `${n} جنيه` : `EGP ${n}`);
 
-  // قسم النساء
-  {
-    id: 13,
-    name: "Good Girl",
-    nameAr: "جود جيرل",
-    brand: "Carolina Herrera",
-    category: "women",
-    family: "sweet_floral",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "أنثوي ساحر",
-    tagEn: "Sensual Chic",
-    notesAr: "لوز، قهوة محمصة، مسك الروم، ياسمين، كاكاو",
-    notesEn: "Almond, Roasted Coffee, Tuberose, Jasmine, Cocoa",
-    image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 430, "50ml": 640, "100ml": 890, "tester": 230 }
-  },
-  {
-    id: 14,
-    name: "Scandal",
-    nameAr: "سكاندال",
-    brand: "Jean Paul Gaultier",
-    category: "women",
-    family: "gourmand_sweet",
-    occasion: "dating",
-    season: "winter",
-    tagAr: "عسل وكراميل مركز",
-    tagEn: "Honey Bomb",
-    notesAr: "برتقال دموي، عسل طبيعي نقي، غاردينيا، باتشولي",
-    notesEn: "Blood Orange, Pure Honey, Gardenia, Warm Patchouli",
-    image: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 440, "50ml": 650, "100ml": 910, "tester": 230 }
-  },
-  {
-    id: 15,
-    name: "Baccarat Rouge 540",
-    nameAr: "باكارات روج 540",
-    brand: "Maison Francis Kurkdjian",
-    category: "women",
-    family: "sweet_amber",
-    occasion: "luxury",
-    season: "all",
-    tagAr: "قمة الفخامة",
-    tagEn: "Supreme Luxe",
-    notesAr: "زعفران أحمر، ياسمين مصري، خشب العنبر، كتل العنبر",
-    notesEn: "Red Saffron, Egyptian Jasmine, Amberwood, Ambergris",
-    image: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 580, "50ml": 820, "100ml": 1190, "tester": 290 }
-  },
-  {
-    id: 16,
-    name: "Yara Candy",
-    nameAr: "يارا كاندي",
-    brand: "Lattafa",
-    category: "women",
-    family: "fruity_sweet",
-    occasion: "daily_office",
-    season: "all",
-    tagAr: "كاندي وفراولة",
-    tagEn: "Sweet Candy",
-    notesAr: "يوسفي، كشمش أحمر، فوار الفراولة، فانيليا سكرية",
-    notesEn: "Mandarin, Redcurrant, Strawberry Fizz, Sugar Vanilla",
-    image: "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 310, "50ml": 460, "100ml": 640, "tester": 150 }
-  },
-  {
-    id: 17,
-    name: "Jimmy Choo EDP",
-    nameAr: "جيمي شو النسائي",
-    brand: "Jimmy Choo",
-    category: "women",
-    family: "sweet_floral",
-    occasion: "daily_office",
-    season: "all",
-    tagAr: "أناقة ناعمة",
-    tagEn: "Modern Grace",
-    notesAr: "كمثرى، ماندارين حلو، زهرة الأوركيد، توفي دافئ",
-    notesEn: "Pear, Sweet Mandarin, Tiger Orchid, Warm Toffee",
-    image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 390, "50ml": 570, "100ml": 790, "tester": 200 }
-  },
-  {
-    id: 18,
-    name: "Khamrah",
-    nameAr: "خمرة",
-    brand: "Lattafa",
-    category: "women",
-    family: "spicy_gourmand",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "فخامة التمر والقرفة",
-    tagEn: "Warm Dates",
-    notesAr: "قرفة فاخرة، جوزة الطيب، تمور، حلوى البرالين، فانيليا",
-    notesEn: "Cinnamon, Nutmeg, Dates Accord, Praline, Vanilla",
-    image: "https://images.unsplash.com/photo-1615397349754-cfa2066a298e?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 350, "50ml": 510, "100ml": 720, "tester": 180 }
-  },
-  {
-    id: 19,
-    name: "Khamrah Qahwa",
-    nameAr: "خمرة قهوة",
-    brand: "Lattafa",
-    category: "women",
-    family: "spicy_gourmand",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "قهوة عربية دافئة",
-    tagEn: "Arabic Coffee",
-    notesAr: "زنجبيل، هيل، حبوب القهوة المحمصة، فواكه مجففة",
-    notesEn: "Ginger, Cardamom, Roasted Coffee Beans, Candied Fruits",
-    image: "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 370, "50ml": 540, "100ml": 760, "tester": 190 }
-  },
-  {
-    id: 20,
-    name: "Black XS For Her",
-    nameAr: "بلاك إكس إس نسائي",
-    brand: "Paco Rabanne",
-    category: "women",
-    family: "fruity_sweet",
-    occasion: "evening",
-    season: "winter",
-    tagAr: "أنوثة متمردة",
-    tagEn: "Sensual Rock",
-    notesAr: "توت بري، فلفل وردي، بنفسج أسود، كاكاو، فانيليا",
-    notesEn: "Cranberry, Pink Pepper, Black Violet, Cacao, Vanilla",
-    image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 390, "50ml": 580, "100ml": 810, "tester": 200 }
-  },
-  {
-    id: 21,
-    name: "Bianco Latte",
-    nameAr: "بيانكو لاتي",
-    brand: "Giardini Di Toscana",
-    category: "women",
-    family: "gourmand_sweet",
-    occasion: "daily_office",
-    season: "winter",
-    tagAr: "حليب الكراميل الفاخر",
-    tagEn: "Creamy Caramel",
-    notesAr: "كراميل دسم، عسل نقي، فانيليا مركزة، مسك أبيض",
-    notesEn: "Caramel, Pure Honey, Dense Vanilla, White Musk",
-    image: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 520, "50ml": 760, "100ml": 1090, "tester": 270 }
-  },
-  {
-    id: 22,
-    name: "Midnight Rain",
-    nameAr: "ميدنايت رين",
-    brand: "La Prairie",
-    category: "women",
-    family: "fruity_sweet",
-    occasion: "evening",
-    season: "all",
-    tagAr: "عطر المطر والغموض",
-    tagEn: "Mystic Rain",
-    notesAr: "جوافة، رمان، زنبق أبيض، أوركيد، باتشولي، كشمير",
-    notesEn: "Guava, Pomegranate, White Lily, Orchid, Cashmere Wood",
-    image: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 510, "50ml": 740, "100ml": 1050, "tester": 260 }
-  },
-  {
-    id: 23,
-    name: "Sense by Georgina",
-    nameAr: "سنس جورجينا",
-    brand: "Laverne",
-    category: "women",
-    family: "sweet_floral",
-    occasion: "daily_office",
-    season: "all",
-    tagAr: "عطر جورجينا الأنيق",
-    tagEn: "Celebrity Touch",
-    notesAr: "كشمش أسود، ماندارين، ياسمين فرنسي، كشميران، عنبر",
-    notesEn: "Blackcurrant, Mandarin, French Jasmine, Cashmeran, Amber",
-    image: "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 420, "50ml": 620, "100ml": 860, "tester": 210 }
-  },
-  {
-    id: 24,
-    name: "Burberry Her EDP",
-    nameAr: "بربري هير",
-    brand: "Burberry",
-    category: "women",
-    family: "fruity_sweet",
-    occasion: "daily_office",
-    season: "summer",
-    tagAr: "سلة التوت البري",
-    tagEn: "British Berries",
-    notesAr: "فراولة، توت العليق، كشمش أسود، ياسمين، مسك",
-    notesEn: "Strawberry, Raspberry, Blackberry, Jasmine, Clean Musk",
-    image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 440, "50ml": 650, "100ml": 910, "tester": 220 }
-  },
-  {
-    id: 25,
-    name: "Victoria's Secret Bombshell",
-    nameAr: "فيكتوريا سيكريت بومبشيل",
-    brand: "Victoria's Secret",
-    category: "women",
-    family: "fresh_aquatic",
-    occasion: "daily_office",
-    season: "summer",
-    tagAr: "انتعاش الزهور والفواكه",
-    tagEn: "Fruity Breeze",
-    notesAr: "باشن فروت، جريب فروت، أناناس، زهور الفاوانيا",
-    notesEn: "Passionfruit, Grapefruit, Pineapple, Peony, Orchid",
-    image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=600&q=80",
-    prices: { "30ml": 320, "50ml": 480, "100ml": 690, "tester": 160 }
-  }
-];
+function usePath() {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const on = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, []);
+  const go = (to) => {
+    const [p, hash] = to.split('#');
+    if (p && p !== window.location.pathname) {
+      window.history.pushState({}, '', to);
+      setPath(p);
+      if (!hash) window.scrollTo(0, 0);
+    } else if (!hash) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (hash) setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 60);
+  };
+  return [path, go];
+}
 
+function Link({ to, className, children, onClick, ...rest }) {
+  const { go } = useApp();
+  return (
+    <a href={to} className={className} {...rest}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault(); onClick?.(); go(to);
+      }}>{children}</a>
+  );
+}
+
+function setMeta({ title, description, path = '/', image = '/img/og.jpg', ld }) {
+  document.title = title;
+  const set = (sel, attr, val) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
+  set('meta[name="description"]', 'content', description);
+  set('meta[property="og:title"]', 'content', title);
+  set('meta[property="og:description"]', 'content', description);
+  set('meta[property="og:url"]', 'content', STORE.siteUrl + path);
+  set('meta[property="og:image"]', 'content', STORE.siteUrl + image);
+  set('link[rel="canonical"]', 'href', STORE.siteUrl + path);
+  let s = document.getElementById('ld-page');
+  if (!s) { s = document.createElement('script'); s.type = 'application/ld+json'; s.id = 'ld-page'; document.head.appendChild(s); }
+  s.textContent = ld ? JSON.stringify(ld) : '';
+}
+
+/* ---------- عرض العطر حسب اللغة ---------- */
+const pName = (p, lang) => (lang === 'ar' ? p.name : p.latin);
+const pWhy = (p, lang) => {
+  if (lang === 'ar') return p.why;
+  const notes = p.notes ? [...p.notes.top, ...p.notes.heart].slice(0, 3).map(noteEn).join(', ') : '';
+  return `${EN.family[p.family]} ${EN.gender[p.gender].toLowerCase()} scent${notes ? ` — ${notes}` : ''}.`;
+};
+
+/* ---------- التطبيق ---------- */
 export default function App() {
-  const [lang, setLang] = useState('ar');
-  const [theme, setTheme] = useState('dark');
+  const [path, go] = usePath();
+  const [lang, setLang] = useState(() => localStorage.getItem('el3nabbe_lang') || 'ar');
+  const [theme, setTheme] = useState(() => (localStorage.getItem('el3nabbe_theme') === 'light' ? 'light' : 'dark'));
+  const [cart, setCart] = useState(() => { try { return JSON.parse(localStorage.getItem('el3nabbe_cart')) || []; } catch { return []; } });
+  const [cartOpen, setCartOpen] = useState(false);
+  const [picker, setPicker] = useState(null); // عرض بيتختار ريحاته
+  const [toast, setToast] = useState(null);
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [activeTab, setActiveTab] = useState('shop'); // 'shop', 'orders', 'quiz', 'rewards', 'admin'
-  const [activeGenderSection, setActiveGenderSection] = useState('men'); // 'men' or 'women'
-  const [visitorCount, setVisitorCount] = useState(0);
-  const [notification, setNotification] = useState('');
+  const [orders, setOrders] = useState([]);
+  const toastTimer = useRef();
 
-  // سلة المشتريات
-  const [cart, setCart] = useState([]);
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedSizes, setSelectedSizes] = useState({}); // { [perfumeId]: "50ml" }
-  const [pointsToRedeem, setPointsToRedeem] = useState(0);
-  const [shippingDetails, setShippingDetails] = useState({ name: '', phone: '', address: '' });
+  const t = (ar, en) => (lang === 'ar' ? ar : en);
 
-  // قائمة الطلبات المباشرة
-  const [ordersList, setOrdersList] = useState([]);
-
-  // مستكشف العطور
-  const [quizStep, setQuizStep] = useState(0);
-  const [quizAnswers, setQuizAnswers] = useState({ gender: '', occasion: '', profile: '', season: '' });
-  const [matchedPerfumes, setMatchedPerfumes] = useState({ primary: null, alternative: null });
-
-  const showToast = (msg) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(''), 4000);
-  };
-
+  useEffect(() => { localStorage.setItem('el3nabbe_cart', JSON.stringify(cart)); }, [cart]);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) {
-        fetchProfile(session.user.id);
-        fetchOrders(session.user.id);
-      }
-    });
+    localStorage.setItem('el3nabbe_lang', lang);
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
+  useEffect(() => {
+    localStorage.setItem('el3nabbe_theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d0809' : '#faf5ef');
+  }, [theme]);
+  useEffect(() => { document.body.style.overflow = cartOpen || picker ? 'hidden' : ''; }, [cartOpen, picker]);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) {
-        fetchProfile(session.user.id);
-        fetchOrders(session.user.id);
-      } else {
-        setProfile(null);
-        setOrdersList([]);
-      }
-    });
-
-    trackVisit();
+  // Supabase: الدخول والنقاط والطلبات والزيارات
+  useEffect(() => {
+    if (!supabase) return;
+    const load = async (s) => {
+      setSession(s);
+      if (!s) { setProfile(null); setOrders([]); return; }
+      const [{ data: prof }, { data: ords }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', s.user.id).single(),
+        supabase.from('orders').select('*').eq('user_id', s.user.id).order('created_at', { ascending: false }),
+      ]);
+      if (prof) setProfile(prof);
+      if (ords) setOrders(ords);
+    };
+    supabase.auth.getSession().then(({ data }) => load(data.session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => load(s));
+    let vid = localStorage.getItem('el3nabbe_visitor_id');
+    if (!vid) {
+      vid = 'visitor_' + Math.random().toString(36).slice(2, 15);
+      localStorage.setItem('el3nabbe_visitor_id', vid);
+      supabase.from('site_visits').insert([{ visitor_id: vid }]).then(() => {});
+    }
     return () => subscription.unsubscribe();
   }, []);
 
-  const trackVisit = async () => {
-    let visitorId = localStorage.getItem('el3nabbe_visitor_id');
-    if (!visitorId) {
-      visitorId = 'visitor_' + Math.random().toString(36).substring(2, 15);
-      localStorage.setItem('el3nabbe_visitor_id', visitorId);
-      await supabase.from('site_visits').insert([{ visitor_id: visitorId }]);
-    }
-    const { count } = await supabase.from('site_visits').select('*', { count: 'exact', head: true });
-    if (count !== null) setVisitorCount(count);
+  const showToast = (msg, action) => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, action });
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
   };
 
-  const fetchProfile = async (userId) => {
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
-    if (data) {
-      setProfile(data);
-      if (!shippingDetails.name) {
-        setShippingDetails(prev => ({ ...prev, name: data.full_name || '' }));
-      }
-    }
+  const addItem = (p, size) => {
+    const key = `${p.slug}-${size}`;
+    setCart((c) => (c.some((i) => i.key === key)
+      ? c.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i))
+      : [...c, { key, slug: p.slug, size, price: p.prices[size], qty: 1 }]));
+    showToast(t(`اتضاف ${p.name} · ${size} مل`, `${p.latin} · ${size} ml added`), { label: t('شوف طلبك', 'View order'), run: () => setCartOpen(true) });
   };
-
-  const fetchOrders = async (userId) => {
-    const { data } = await supabase.from('orders').select('*').eq('user_id', userId).order('created_at', { ascending: false });
-    if (data) setOrdersList(data);
+  const addOffer = (offer, picks) => {
+    setCart((c) => [...c, { key: `${offer.id}-${Date.now()}`, offerId: offer.id, picks, price: offer.price, qty: 1 }]);
+    setPicker(null);
+    showToast(t(`اتضافت ${offer.name}`, `${offer.nameEn} added`), { label: t('شوف طلبك', 'View order'), run: () => setCartOpen(true) });
   };
+  const setQty = (key, d) => setCart((c) => c.map((i) => (i.key === key ? { ...i, qty: i.qty + d } : i)).filter((i) => i.qty > 0));
 
-  const handleGoogleLogin = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
-    });
+  const login = async () => {
+    if (!supabase) return showToast(t('الدخول مش متاح دلوقتي', 'Sign-in is not available right now'));
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } });
     if (error) showToast(error.message);
   };
+  const logout = async () => { await supabase?.auth.signOut(); showToast(t('تم تسجيل الخروج', 'Signed out')); };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    showToast(lang === 'ar' ? 'تم تسجيل الخروج بنجاح' : 'Logged out successfully');
-  };
+  const count = cart.reduce((a, i) => a + i.qty, 0);
+  const ctx = { lang, t, go, path, cart, addItem, addOffer, setQty, setCart, setPicker, setCartOpen, session, profile, setProfile, orders, setOrders, login, logout, showToast };
 
-  // التحكم في حجم العطر المختار لكل كارت
-  const handleSizeChange = (perfumeId, size) => {
-    setSelectedSizes(prev => ({ ...prev, [perfumeId]: size }));
-  };
-
-  const getSelectedSize = (perfumeId) => selectedSizes[perfumeId] || "50ml";
-
-  const addToCart = (perfume) => {
-    const size = getSelectedSize(perfume.id);
-    const price = perfume.prices[size];
-    const pointsReward = Math.round(price * 0.1);
-    const cartItemId = `${perfume.id}-${size}`;
-
-    setCart(prev => {
-      const existing = prev.find(item => item.cartItemId === cartItemId);
-      if (existing) {
-        return prev.map(item => item.cartItemId === cartItemId ? { ...item, qty: item.qty + 1 } : item);
-      }
-      return [...prev, { ...perfume, cartItemId, chosenSize: size, price, pointsReward, qty: 1 }];
-    });
-    setIsCartOpen(true);
-    showToast(lang === 'ar' ? `تمت إضافة ${perfume.nameAr} (${size}) للسلة` : `Added ${perfume.name} (${size}) to bag`);
-  };
-
-  const updateQuantity = (cartItemId, delta) => {
-    setCart(prev => prev.map(item => {
-      if (item.cartItemId === cartItemId) {
-        const newQty = item.qty + delta;
-        return newQty > 0 ? { ...item, qty: newQty } : null;
-      }
-      return item;
-    }).filter(Boolean));
-  };
-
-  // الحسابات المالية للسلة
-  const subtotal = cart.reduce((acc, item) => acc + (item.price * item.qty), 0);
-  const potentialPointsEarned = cart.reduce((acc, item) => acc + (item.pointsReward * item.qty), 0);
-  const maxRedeemablePoints = profile ? Math.min(profile.points_balance, Math.floor(subtotal / 0.5)) : 0;
-  const discountAmount = pointsToRedeem * 0.5;
-  const finalTotal = Math.max(0, subtotal - discountAmount);
-
-  // إتمام الطلب وتحديث الحالات (In Progress)
-  const handleCheckout = async (e) => {
-    e.preventDefault();
-    if (cart.length === 0) return showToast(lang === 'ar' ? 'السلة فارغة' : 'Bag is empty');
-    if (!shippingDetails.name || !shippingDetails.phone || !shippingDetails.address) {
-      return showToast(lang === 'ar' ? 'يرجى إكمال الاسم والموبايل والعنوان' : 'Fill all shipping info');
-    }
-
-    // 1. تحديث رصيد النقاط
-    if (pointsToRedeem > 0 && profile) {
-      const updatedBalance = profile.points_balance - pointsToRedeem + potentialPointsEarned;
-      await supabase.from('profiles').update({ points_balance: updatedBalance }).eq('id', profile.id);
-      await supabase.from('points_ledger').insert([{
-        user_id: profile.id,
-        amount: -pointsToRedeem,
-        description: `استبدال نقاط لطلب الشراء بقيمة ${discountAmount} ج.م`
-      }]);
-      setProfile(prev => ({ ...prev, points_balance: updatedBalance }));
-    } else if (profile) {
-      const updatedBalance = profile.points_balance + potentialPointsEarned;
-      await supabase.from('profiles').update({ points_balance: updatedBalance }).eq('id', profile.id);
-      setProfile(prev => ({ ...prev, points_balance: updatedBalance }));
-    }
-
-    // 2. إدخال الأوردر بحالة "قيد التنفيذ" (In Progress) في قاعدة البيانات
-    const orderRecord = {
-      user_id: profile?.id || null,
-      customer_name: shippingDetails.name,
-      customer_phone: shippingDetails.phone,
-      shipping_address: shippingDetails.address,
-      items: cart,
-      subtotal: subtotal,
-      discount: discountAmount,
-      points_used: pointsToRedeem,
-      total: finalTotal,
-      status: 'قيد التنفيذ'
-    };
-
-    const { data: newOrder } = await supabase.from('orders').insert([orderRecord]).select();
-
-    if (newOrder && newOrder[0]) {
-      setOrdersList(prev => [newOrder[0], ...prev]);
-    }
-
-    // 3. تجهيز رسالة الواتساب
-    const itemsList = cart.map(i => `- ${lang === 'ar' ? i.nameAr : i.name} [الحجم: ${i.chosenSize}] (العدد: ${i.qty}) = ${i.price * i.qty} ج.م`).join('\n');
-    const msg = `*طلب جديد من متجر العنابي للعطور*\n\n` +
-      `*بيانات العميل:*\n` +
-      `الاسم: ${shippingDetails.name}\n` +
-      `الموبايل: ${shippingDetails.phone}\n` +
-      `العنوان: ${shippingDetails.address}\n\n` +
-      `*تفاصيل الطلب:*\n${itemsList}\n\n` +
-      `الإجمالي قبل الخصم: ${subtotal} ج.م\n` +
-      (discountAmount > 0 ? `خصم النقاط: ${discountAmount} ج.م (${pointsToRedeem} نقطة)\n` : '') +
-      `*المطلوب للدفع عند الاستلام: ${finalTotal} ج.م*\n` +
-      `النقاط المكتسبة من الطلب: +${potentialPointsEarned} نقطة\n` +
-      `*حالة الطلب: قيد التنفيذ والمتابعة*`;
-
-    const whatsappUrl = `https://api.whatsapp.com/send?phone=${STORE_WHATSAPP_NUMBER}&text=${encodeURIComponent(msg)}`;
-    window.open(whatsappUrl, '_blank');
-
-    setCart([]);
-    setIsCartOpen(false);
-    setPointsToRedeem(0);
-    showToast(lang === 'ar' ? 'تم تحويل الطلب للواتساب وتسجيله بنجاح!' : 'Order submitted & WhatsApp opened!');
-  };
-
-  // معالجة أسئلة مستكشف العطور
-  const handleQuizAnswer = (key, value) => {
-    const updatedAnswers = { ...quizAnswers, [key]: value };
-    setQuizAnswers(updatedAnswers);
-
-    if (quizStep < 3) {
-      setQuizStep(prev => prev + 1);
-    } else {
-      let filtered = PERFUMES.filter(p => {
-        if (updatedAnswers.gender === 'men') return p.category === 'men';
-        if (updatedAnswers.gender === 'women') return p.category === 'women';
-        return true;
-      });
-
-      let ranked = [...filtered].sort((a, b) => {
-        let scoreA = 0;
-        let scoreB = 0;
-        if (a.family.includes(updatedAnswers.profile)) scoreA += 3;
-        if (b.family.includes(updatedAnswers.profile)) scoreB += 3;
-        if (a.occasion === updatedAnswers.occasion) scoreA += 2;
-        if (b.occasion === updatedAnswers.occasion) scoreB += 2;
-        if (a.season === updatedAnswers.season || a.season === 'all') scoreA += 1;
-        if (b.season === updatedAnswers.season || b.season === 'all') scoreB += 1;
-        return scoreB - scoreA;
-      });
-
-      setMatchedPerfumes({
-        primary: ranked[0] || PERFUMES[0],
-        alternative: ranked[1] || PERFUMES[1]
-      });
-      setQuizStep(4);
-    }
-  };
-
-  const isRtl = lang === 'ar';
-  const isDark = theme === 'dark';
+  let page;
+  const m = path.match(/^\/p\/([^/]+)\/?$/);
+  if (path === '/' || path === '') page = <Home />;
+  else if (m) page = bySlug(m[1]) ? <ProductPage p={bySlug(m[1])} /> : <NotFound />;
+  else if (/^\/(men|women|unisex)\/?$/.test(path)) page = <CatalogPage gender={path.replace(/\//g, '')} />;
+  else if (/^\/quiz\/?$/.test(path)) page = <QuizPage />;
+  else if (/^\/orders\/?$/.test(path)) page = <OrdersPage />;
+  else if (/^\/rewards\/?$/.test(path)) page = <RewardsPage />;
+  else page = <NotFound />;
 
   return (
-    <div 
-      dir={isRtl ? 'rtl' : 'ltr'} 
-      className={`min-h-screen font-sans transition-colors duration-300 ${
-        isDark ? 'bg-[#09090b] text-stone-100 selection:bg-amber-500 selection:text-black' : 'bg-[#faf9f6] text-stone-900 selection:bg-amber-400 selection:text-black'
-      }`}
-    >
-      {/* Toast Alert */}
-      {notification && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-stone-950 px-6 py-2.5 rounded-full font-bold shadow-2xl flex items-center gap-2 border border-amber-300">
-          <Sparkles className="w-5 h-5" />
-          <span>{notification}</span>
+    <Ctx.Provider value={ctx}>
+      <Header count={count} theme={theme} setTheme={setTheme} setLang={setLang} />
+      <main className="min-h-[70vh]">{page}</main>
+      <Footer />
+      <a href={waLink()} target="_blank" rel="noopener" aria-label={t('كلّمنا على واتساب', 'Chat on WhatsApp')}
+        className="fixed bottom-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#1fa855] text-white shadow-xl ltr:right-5 rtl:left-5">
+        <MessageCircle className="h-6 w-6" />
+      </a>
+      {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} />}
+      {picker && <OfferPicker offer={picker} onClose={() => setPicker(null)} />}
+      {toast && (
+        <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-cream shadow-2xl ring-1 ring-ink-line dark:bg-cream dark:text-ink">
+          <span className="flex items-center gap-2"><Check className="h-4 w-4 text-gold dark:text-wine" />{toast.msg}</span>
+          {toast.action && <button onClick={() => { toast.action.run(); setToast(null); }} className="min-h-[40px] shrink-0 font-semibold text-gold underline-offset-4 hover:underline dark:text-wine">{toast.action.label}</button>}
         </div>
       )}
+    </Ctx.Provider>
+  );
+}
 
-      {/* الشريط العلوي المتجاوب للموبايل والكمبيوتر */}
-      <header className={`border-b sticky top-0 z-40 backdrop-blur-md transition-colors ${
-        isDark ? 'border-stone-800 bg-[#09090b]/90' : 'border-stone-200 bg-white/90 shadow-sm'
-      }`}>
-        <div className="max-w-7xl mx-auto px-4 h-16 md:h-20 flex items-center justify-between">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveTab('shop')}>
-            <span className="text-xl md:text-3xl font-black tracking-tight flex items-center gap-1.5">
-              EL3NABBE <span className="text-amber-500 text-[10px] md:text-xs font-semibold px-2 py-0.5 rounded border border-amber-500/30">PERFUMES</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 md:gap-3">
-            <button 
-              onClick={() => setActiveTab('shop')}
-              className={`px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition ${
-                activeTab === 'shop' ? 'bg-amber-500 text-stone-950' : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-600 hover:text-black')
-              }`}
-            >
-              {lang === 'ar' ? 'المتجر' : 'Shop'}
-            </button>
-
-            <button 
-              onClick={() => setActiveTab('orders')}
-              className={`px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1 ${
-                activeTab === 'orders' ? 'bg-amber-500 text-stone-950' : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-600 hover:text-black')
-              }`}
-            >
-              <Package className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'طلباتي' : 'Orders'}</span>
-            </button>
-
-            <button 
-              onClick={() => { setActiveTab('quiz'); setQuizStep(0); }}
-              className={`px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1 ${
-                activeTab === 'quiz' ? 'bg-amber-500 text-stone-950' : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-600 hover:text-black')
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{lang === 'ar' ? 'المستكشف' : 'Quiz'}</span>
-            </button>
-
-            <button 
-              onClick={() => setActiveTab('rewards')}
-              className={`px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1 ${
-                activeTab === 'rewards' ? 'bg-amber-500 text-stone-950' : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-600 hover:text-black')
-              }`}
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{lang === 'ar' ? 'النقاط' : 'Points'}</span>
-              {profile ? ` (${profile.points_balance})` : ''}
-            </button>
-
-            {/* سلة الشراء */}
-            <button 
-              onClick={() => setIsCartOpen(true)}
-              className={`relative p-2 md:p-2.5 rounded-xl border transition ${
-                isDark ? 'bg-stone-900 border-stone-800 text-amber-400 hover:border-amber-500' : 'bg-stone-100 border-stone-300 text-stone-800'
-              }`}
-            >
-              <ShoppingBag className="w-4 h-4 md:w-5 md:h-5" />
-              {cart.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-stone-950 text-[10px] w-4 h-4 md:w-5 md:h-5 rounded-full font-bold flex items-center justify-center">
-                  {cart.reduce((a, b) => a + b.qty, 0)}
-                </span>
-              )}
-            </button>
-
-            {/* تبديل الوضع الليلي / النهاري */}
-            <button 
-              onClick={() => setTheme(isDark ? 'light' : 'dark')}
-              className={`p-2 md:p-2.5 rounded-xl border transition ${
-                isDark ? 'bg-stone-900 border-stone-800 text-amber-400' : 'bg-stone-100 border-stone-300 text-stone-700'
-              }`}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            {/* تبديل اللغة */}
-            <button 
-              onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-              className={`px-2 md:px-3 py-1.5 rounded-xl text-[11px] md:text-xs font-bold border transition ${
-                isDark ? 'bg-stone-900 border-stone-800 text-stone-200' : 'bg-stone-100 border-stone-300 text-stone-800'
-              }`}
-            >
-              {lang === 'ar' ? 'EN' : 'عربي'}
-            </button>
-
-            {session ? (
-              <button onClick={handleLogout} className="p-2 rounded-xl text-red-500 hover:bg-red-500/10 transition">
-                <LogOut className="w-4 h-4" />
-              </button>
-            ) : (
-              <button 
-                onClick={handleGoogleLogin} 
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-stone-950 font-bold text-xs border border-stone-300 shadow"
-              >
-                <span>Google</span>
-              </button>
-            )}
-          </div>
+/* ---------- الهيدر ---------- */
+function Header({ count, theme, setTheme, setLang }) {
+  const { t, lang, session, profile, login, logout, setCartOpen, path } = useApp();
+  const nav = [
+    ['/#products', t('العطور', 'Scents')],
+    ['/quiz', t('المستكشف', 'Scent finder')],
+    ['/orders', t('طلباتي', 'My orders')],
+    ['/rewards', t('النقاط', 'Points')],
+  ];
+  const iconBtn = 'grid h-11 w-11 place-items-center rounded-full border border-cream-line transition hover:border-wine dark:border-ink-line';
+  return (
+    <header className="sticky top-0 z-40 border-b border-cream-line/70 bg-cream-soft/85 backdrop-blur-md dark:border-ink-line/70 dark:bg-ink/85">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
+        <Link to="/" className="flex items-center gap-2" aria-label={t('العنابي — الرئيسية', 'AL-3NABBE home')}>
+          <img src="/favicon.svg" alt="" width="32" height="32" className="h-8 w-8" />
+          <span className="font-display text-2xl leading-none">{t('العنابي', 'AL-3NABBE')}</span>
+        </Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          {nav.map(([to, label]) => (
+            <Link key={to} to={to} className={`rounded-full px-4 py-2 text-sm transition hover:text-wine dark:hover:text-gold ${path === to ? 'text-wine dark:text-gold' : 'muted'}`}>{label}</Link>
+          ))}
+        </nav>
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className={`${iconBtn} text-xs font-semibold`} aria-label="Language">{lang === 'ar' ? 'EN' : 'ع'}</button>
+          <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={iconBtn} aria-label={t('تغيير الألوان', 'Toggle theme')}>
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          {session ? (
+            <button onClick={logout} className={`${iconBtn} hidden sm:grid`} aria-label={t('تسجيل الخروج', 'Sign out')} title={profile?.full_name || ''}><LogOut className="h-4 w-4" /></button>
+          ) : (
+            <button onClick={login} className="hidden min-h-[44px] rounded-full border border-cream-line px-4 text-sm font-semibold hover:border-wine dark:border-ink-line sm:block">{t('دخول', 'Sign in')}</button>
+          )}
+          <button onClick={() => setCartOpen(true)} className={`${iconBtn} relative`} aria-label={t('طلبك', 'Your order')}>
+            <ShoppingBag className="h-[18px] w-[18px]" />
+            {count > 0 && <span className="absolute -top-1 grid h-5 min-w-[20px] place-items-center rounded-full bg-wine px-1 text-[11px] font-bold text-white ltr:-right-1 rtl:-left-1">{count}</span>}
+          </button>
         </div>
-      </header>
+      </div>
+      <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-cream-line/70 px-3 py-1.5 dark:border-ink-line/70 md:hidden">
+        {nav.map(([to, label]) => (
+          <Link key={to} to={to} className={`shrink-0 rounded-full px-4 py-2 text-sm ${path === to ? 'bg-wine text-white' : 'muted'}`}>{label}</Link>
+        ))}
+      </nav>
+    </header>
+  );
+}
 
-      {/* سلة الشراء الجانبية */}
-      {isCartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
-          <div className={`w-full max-w-md border-r h-full flex flex-col justify-between p-5 md:p-6 overflow-y-auto ${
-            isDark ? 'bg-[#0f0f13] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'
-          }`}>
-            <div>
-              <div className="flex justify-between items-center border-b pb-4 mb-4 border-stone-700/50">
-                <div className="flex items-center gap-2">
-                  <ShoppingBag className="w-5 h-5 text-amber-500" />
-                  <h3 className="font-bold text-base md:text-lg">{lang === 'ar' ? 'سلة الطلبات' : 'Cart'}</h3>
-                  <span className="text-[10px] bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-full font-bold">
-                    {lang === 'ar' ? 'معلق (Pending)' : 'Pending'}
-                  </span>
-                </div>
-                <button onClick={() => setIsCartOpen(false)} className="p-1 hover:opacity-75">
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
+/* ---------- الرئيسية ---------- */
+function Home() {
+  const { t, lang } = useApp();
+  useEffect(() => setMeta({
+    title: t('العنابي للعطور — عطور مركّزة بتركيبة خاصة', 'AL-3NABBE Perfumes — concentrated Egyptian blends'),
+    description: t('العنابي براند عطور مصري. 29 عطر في 3 أحجام، تبدأ من 200 جنيه. اطلب أونلاين أو على واتساب، والتوصيل داخل القاهرة والجيزة.', 'Egyptian perfume brand: 29 scents in 3 sizes from EGP 200. Delivery in Cairo and Giza.'),
+    path: '/',
+  }), [lang]);
+  return (<><Hero /><Offers /><Edits /><Products /><Reviews /><Story /><How /><Delivery /></>);
+}
 
-              {cart.length === 0 ? (
-                <div className="text-center py-16 text-stone-400 space-y-3">
-                  <ShoppingBag className="w-12 h-12 mx-auto stroke-1" />
-                  <p>{lang === 'ar' ? 'سلتك فارغة حالياً' : 'Your bag is empty'}</p>
-                </div>
-              ) : (
-                <div className="space-y-4 mb-6">
-                  {cart.map((item) => (
-                    <div key={item.cartItemId} className={`flex items-center justify-between p-3.5 rounded-2xl border ${
-                      isDark ? 'bg-stone-950/80 border-stone-800' : 'bg-stone-50 border-stone-200'
-                    }`}>
-                      <div className="flex items-center gap-3">
-                        <img src={item.image} alt={item.name} className="w-14 h-14 object-cover rounded-xl border border-stone-800" />
-                        <div>
-                          <h4 className="font-bold text-sm">{isRtl ? item.nameAr : item.name}</h4>
-                          <div className="flex items-center gap-2 text-xs">
-                            <span className="text-amber-500 font-bold">{item.price} ج.م</span>
-                            <span className="text-stone-400 bg-stone-800 px-1.5 py-0.2 rounded text-[10px]">{item.chosenSize}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => updateQuantity(item.cartItemId, -1)} className="p-1.5 rounded-lg bg-stone-800 text-white">
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="font-bold text-sm px-1">{item.qty}</span>
-                        <button onClick={() => updateQuantity(item.cartItemId, 1)} className="p-1.5 rounded-lg bg-stone-800 text-white">
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* شريط خصم النقاط */}
-                  {profile && profile.points_balance > 0 && (
-                    <div className="bg-amber-500/10 border border-amber-500/30 p-4 rounded-2xl space-y-2">
-                      <div className="flex justify-between text-xs">
-                        <span className="font-semibold text-amber-500">{lang === 'ar' ? 'استبدال النقاط لخصم:' : 'Redeem Points:'}</span>
-                        <span className="font-bold">{pointsToRedeem} نقطة = {discountAmount} ج.م</span>
-                      </div>
-                      <input 
-                        type="range" 
-                        min="0" 
-                        max={maxRedeemablePoints} 
-                        step="10"
-                        value={pointsToRedeem}
-                        onChange={(e) => setPointsToRedeem(Number(e.target.value))}
-                        className="w-full accent-amber-500 cursor-pointer"
-                      />
-                      <span className="text-[11px] text-stone-400 block">{lang === 'ar' ? 'رصيدك المتاح:' : 'Balance:'} {profile.points_balance} نقطة</span>
-                    </div>
-                  )}
-
-                  {/* ملخص المبالغ */}
-                  <div className="border-t border-stone-700/50 pt-3 space-y-2 text-xs">
-                    <div className="flex justify-between text-stone-400">
-                      <span>{lang === 'ar' ? 'الإجمالي قبل الخصم:' : 'Subtotal:'}</span>
-                      <span>{subtotal} ج.م</span>
-                    </div>
-                    {discountAmount > 0 && (
-                      <div className="flex justify-between text-emerald-500 font-semibold">
-                        <span>{lang === 'ar' ? 'خصم النقاط:' : 'Discount:'}</span>
-                        <span>-{discountAmount} ج.م</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-stone-400">
-                      <span>{lang === 'ar' ? 'النقاط المكتسبة:' : 'Points Earned:'}</span>
-                      <span className="text-amber-500 font-bold">+{potentialPointsEarned} نقطة</span>
-                    </div>
-                    <div className="flex justify-between text-base font-extrabold pt-2 border-t border-stone-700/50">
-                      <span>{lang === 'ar' ? 'المطلوب للدفع عند الاستلام:' : 'Total:'}</span>
-                      <span className="text-amber-500">{finalTotal} ج.م</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* نموذج تفاصيل الشحن والتأكيد */}
-            {cart.length > 0 && (
-              <form onSubmit={handleCheckout} className="border-t border-stone-700/50 pt-4 space-y-3">
-                <input 
-                  type="text" 
-                  placeholder={lang === 'ar' ? 'الاسم بالكامل *' : 'Full Name *'}
-                  required
-                  value={shippingDetails.name}
-                  onChange={(e) => setShippingDetails({ ...shippingDetails, name: e.target.value })}
-                  className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:border-amber-500 outline-none ${
-                    isDark ? 'bg-stone-950 border-stone-800' : 'bg-stone-50 border-stone-300'
-                  }`}
-                />
-                <input 
-                  type="tel" 
-                  placeholder={lang === 'ar' ? 'رقم الموبايل (واتساب) *' : 'Phone *'}
-                  required
-                  value={shippingDetails.phone}
-                  onChange={(e) => setShippingDetails({ ...shippingDetails, phone: e.target.value })}
-                  className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:border-amber-500 outline-none ${
-                    isDark ? 'bg-stone-950 border-stone-800' : 'bg-stone-50 border-stone-300'
-                  }`}
-                />
-                <textarea 
-                  placeholder={lang === 'ar' ? 'المحافظة والعنوان بالتفصيل *' : 'Address *'}
-                  required
-                  rows="2"
-                  value={shippingDetails.address}
-                  onChange={(e) => setShippingDetails({ ...shippingDetails, address: e.target.value })}
-                  className={`w-full border rounded-xl px-3.5 py-2 text-sm focus:border-amber-500 outline-none resize-none ${
-                    isDark ? 'bg-stone-950 border-stone-800' : 'bg-stone-50 border-stone-300'
-                  }`}
-                />
-                <button 
-                  type="submit"
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl transition flex items-center justify-center gap-2 shadow-lg text-sm"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'تأكيد الطلب وتفعيل المتابعة' : 'Submit & Track'}</span>
-                </button>
-              </form>
-            )}
+function Hero() {
+  const { t, lang } = useApp();
+  return (
+    <section className="relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(155,29,50,.28),transparent_60%)]" />
+      <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:py-16">
+        <div className="space-y-5">
+          <p className="eyebrow">AL-3NABBÉ · {t('عطور مصرية', 'Egyptian perfumes')}</p>
+          <h1 className="text-5xl leading-tight md:text-7xl">{t('العنابي للعطور', 'AL-3NABBE Perfumes')}</h1>
+          <p className="muted max-w-md text-lg leading-relaxed">{t('تركيبات خاصة بتتعمل هنا في مصر من زيوت عطرية مركّزة، وبتتعبّى في زجاج بليبل العنابي.', 'House blends made in Egypt from concentrated perfume oils, bottled in glass under the AL-3NABBE label.')}</p>
+          <p className="text-sm muted">{t('تبدأ من', 'From')} <b className="font-display text-3xl text-ink dark:text-cream">200</b> {t('جنيه · 30 مل', 'EGP · 30 ml')}</p>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/#products" className="btn-wine">{t('اختار عطرك', 'Choose your scent')}</Link>
+            <Link to="/quiz" className="btn-ghost"><Compass className="h-4 w-4" />{t('ساعدني أختار', 'Help me choose')}</Link>
           </div>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm muted">
+            <li>{t('توصيل داخل القاهرة والجيزة', 'Delivery in Cairo & Giza')}</li><li>{t('29 عطر', '29 scents')}</li><li>{t('3 أحجام: 30 · 50 · 100 مل', '3 sizes: 30 · 50 · 100 ml')}</li>
+          </ul>
         </div>
-      )}
+        <img src="/img/hero.webp" width="1200" height="1500" alt={t('زجاجة عطر العنابي في اليد', 'An AL-3NABBE bottle in hand')} fetchpriority="high"
+          className="mx-auto aspect-[4/5] w-full max-w-md rounded-[2rem] object-cover shadow-2xl" />
+      </div>
+    </section>
+  );
+}
 
-      {/* المحتوى الرئيسي */}
-      <main className="max-w-7xl mx-auto px-4 py-6 md:py-10">
-        {activeTab === 'shop' && (
-          <div className="space-y-8">
-            {/* أزرار التبديل الرئيسية للأقسام: رجالي / حريمي (مناسبة جداً للموبايل) */}
-            <div className="flex rounded-2xl p-1.5 max-w-md mx-auto border border-stone-800 bg-stone-900/60">
-              <button 
-                onClick={() => setActiveGenderSection('men')}
-                className={`flex-1 py-3 rounded-xl font-black text-sm md:text-base flex items-center justify-center gap-2 transition ${
-                  activeGenderSection === 'men' ? 'bg-amber-500 text-stone-950 shadow-lg' : 'text-stone-400 hover:text-white'
-                }`}
-              >
-                <Flame className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'قسم الرجال (Men)' : "Men's Section"}</span>
-              </button>
+function useCountdown(end) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
+  const ms = new Date(end).getTime() - now;
+  if (ms <= 0) return null;
+  const s = Math.floor(ms / 1000);
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
 
-              <button 
-                onClick={() => setActiveGenderSection('women')}
-                className={`flex-1 py-3 rounded-xl font-black text-sm md:text-base flex items-center justify-center gap-2 transition ${
-                  activeGenderSection === 'women' ? 'bg-amber-500 text-stone-950 shadow-lg' : 'text-stone-400 hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'قسم النساء (Women)' : "Women's Section"}</span>
-              </button>
-            </div>
-
-            {/* شبكة العطور الخاصة بالقسم المختار متجاوبة 100% مع الموبايل */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-              {PERFUMES.filter(p => p.category === activeGenderSection).map((perfume) => {
-                const currentSize = getSelectedSize(perfume.id);
-                const currentPrice = perfume.prices[currentSize];
-                const points = Math.round(currentPrice * 0.1);
-
-                return (
-                  <div 
-                    key={perfume.id} 
-                    className={`rounded-3xl border overflow-hidden flex flex-col justify-between transition-all duration-300 hover:border-amber-500/60 ${
-                      isDark ? 'bg-stone-900/70 border-stone-800' : 'bg-white border-stone-200 shadow-md'
-                    }`}
-                  >
-                    {/* صورة الزجاجة النقية */}
-                    <div className="relative h-64 md:h-60 overflow-hidden bg-stone-950">
-                      <img 
-                        src={perfume.image} 
-                        alt={perfume.name} 
-                        className="w-full h-full object-cover hover:scale-105 transition duration-500" 
-                      />
-                      <span className="absolute top-3 right-3 bg-black/80 backdrop-blur-md text-amber-400 text-[10px] px-2.5 py-1 rounded-lg border border-stone-700 font-bold">
-                        {isRtl ? perfume.tagAr : perfume.tagEn}
-                      </span>
-                      <span className="absolute bottom-3 left-3 bg-stone-950/90 text-stone-300 text-[10px] px-2 py-0.5 rounded border border-stone-800">
-                        {perfume.brand}
-                      </span>
-                    </div>
-
-                    {/* بيانات وتفاصيل العطر */}
-                    <div className="p-4 md:p-5 flex-1 flex flex-col justify-between space-y-3">
-                      <div>
-                        <h3 className="font-black text-base md:text-lg mb-1">{isRtl ? perfume.nameAr : perfume.name}</h3>
-                        <p className="text-stone-400 text-xs line-clamp-2">{isRtl ? perfume.notesAr : perfume.notesEn}</p>
-                      </div>
-
-                      {/* اختيار الأحجام (30ML / 50ML / 100ML / Tester) */}
-                      <div>
-                        <span className="text-[11px] font-bold text-stone-400 block mb-1.5">
-                          {lang === 'ar' ? 'اختر الحجم:' : 'Select Size:'}
-                        </span>
-                        <div className="grid grid-cols-4 gap-1 text-[11px] font-bold">
-                          {["30ml", "50ml", "100ml", "tester"].map((sz) => (
-                            <button
-                              key={sz}
-                              onClick={() => handleSizeChange(perfume.id, sz)}
-                              className={`py-1.5 rounded-lg border text-center transition ${
-                                currentSize === sz 
-                                  ? 'bg-amber-500 text-stone-950 border-amber-500' 
-                                  : (isDark ? 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700' : 'bg-stone-100 border-stone-300 text-stone-700')
-                              }`}
-                            >
-                              {sz === 'tester' ? (lang === 'ar' ? 'عينة' : 'Test') : sz}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* السعر والنقاط وزر الإضافة */}
-                      <div className="border-t border-stone-700/40 pt-3">
-                        <div className="flex items-center justify-between mb-3">
-                          <div>
-                            <span className="text-lg md:text-xl font-black text-amber-500">{currentPrice}</span>
-                            <span className="text-xs text-stone-400 mr-1">ج.م</span>
-                          </div>
-                          <span className="text-[11px] bg-amber-500/10 text-amber-500 font-bold px-2 py-0.5 rounded border border-amber-500/20">
-                            +{points} نقطة
-                          </span>
-                        </div>
-
-                        <button 
-                          onClick={() => addToCart(perfume)}
-                          className="w-full bg-stone-800 hover:bg-amber-500 hover:text-stone-950 text-white font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5 shadow"
-                        >
-                          <ShoppingBag className="w-4 h-4" />
-                          <span>{lang === 'ar' ? 'أضف للسلة' : 'Add to Bag'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* صفحة تتبع الطلبات (Order Tracking & Status) */}
-        {activeTab === 'orders' && (
-          <div className="max-w-3xl mx-auto space-y-6">
-            <div className="flex items-center justify-between border-b border-stone-700/40 pb-4">
-              <div className="flex items-center gap-2">
-                <Package className="w-6 h-6 text-amber-500" />
-                <h2 className="text-xl md:text-2xl font-black">{lang === 'ar' ? 'سجل متابعة الطلبات' : 'Order Tracking'}</h2>
-              </div>
-            </div>
-
-            {/* حالة الطلبات المعلقة في السلة حالياً */}
-            {cart.length > 0 && (
-              <div className={`p-4 md:p-5 rounded-2xl border flex items-center justify-between ${
-                isDark ? 'bg-amber-500/10 border-amber-500/30' : 'bg-amber-50 border-amber-200'
-              }`}>
-                <div className="flex items-center gap-3">
-                  <Clock className="w-5 h-5 text-amber-500" />
-                  <div>
-                    <h4 className="font-bold text-sm">{lang === 'ar' ? 'طلبك الحالي في السلة' : 'Pending in Cart'}</h4>
-                    <span className="text-xs text-stone-400">{cart.length} منتجات بانتظار الإرسال</span>
-                  </div>
-                </div>
-                <span className="text-xs font-bold px-3 py-1 bg-amber-500 text-stone-950 rounded-full">
-                  معلق (Pending)
-                </span>
-              </div>
-            )}
-
-            {/* قائمة الطلبات التي تم إرسالها (In Progress) */}
-            {ordersList.length === 0 && cart.length === 0 ? (
-              <div className="text-center py-16 text-stone-400 space-y-3">
-                <Clock className="w-12 h-12 mx-auto stroke-1" />
-                <p>{lang === 'ar' ? 'لا توجد طلبات سابقة مسجلة حتى الآن' : 'No past orders yet'}</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {ordersList.map((order) => (
-                  <div key={order.id} className={`p-5 rounded-2xl border space-y-3 ${
-                    isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-white border-stone-200 shadow'
-                  }`}>
-                    <div className="flex justify-between items-center border-b border-stone-800 pb-3">
-                      <div>
-                        <span className="text-xs text-stone-400 block">{new Date(order.created_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
-                        <span className="text-sm font-bold text-amber-500">{order.total} ج.م</span>
-                      </div>
-                      <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{order.status || 'قيد التنفيذ (In Progress)'}</span>
-                      </span>
-                    </div>
-
-                    <div className="text-xs text-stone-300 space-y-1">
-                      {order.items?.map((item, idx) => (
-                        <div key={idx} className="flex justify-between">
-                          <span>• {item.nameAr || item.name} ({item.chosenSize || '50ml'}) x {item.qty}</span>
-                          <span className="text-stone-400">{item.price * item.qty} ج.م</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* مستكشف العطور الذكي متعدد المعايير مع البديل */}
-        {activeTab === 'quiz' && (
-          <div className={`max-w-xl mx-auto rounded-3xl border p-6 md:p-10 text-center space-y-6 ${
-            isDark ? 'bg-stone-900/70 border-stone-800' : 'bg-white border-stone-200 shadow-xl'
-          }`}>
-            {quizStep < 4 && (
+function Offers() {
+  const { t, lang, setPicker } = useApp();
+  const left = useCountdown(OFFER_ENDS);
+  if (!left) return null; // العرض خلص → القسم يختفي
+  const num = (v) => (lang === 'ar' ? String(v).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(v).padStart(2, '0'));
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-6">
+      <div className="rounded-[2rem] bg-gradient-to-br from-wine-deep via-[#2a0c12] to-ink p-5 text-cream md:p-8">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-3xl">{t('عروض محدودة', 'Limited offers')}</h2>
+          <p className="rounded-full bg-black/30 px-4 py-2 text-sm" aria-live="off">
+            {t('باقي', 'Ends in')} <b>{num(left.d)}</b> {t('يوم', 'd')} · <b>{num(left.h)}</b> {t('ساعة', 'h')} · <b>{num(left.m)}</b> {t('دقيقة', 'm')} · <b>{num(left.s)}</b> {t('ثانية', 's')}
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {OFFERS.map((o) => (
+            <div key={o.id} className="flex flex-col justify-between gap-4 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
               <div>
-                <Compass className="w-10 h-10 text-amber-500 mx-auto mb-2" />
-                <h2 className="text-xl md:text-2xl font-black">{lang === 'ar' ? 'مستكشف العطور الذكي' : 'Smart Scent Finder'}</h2>
-                <p className="text-stone-400 text-xs mt-1">{lang === 'ar' ? 'أجب عن 4 أسئلة وسنرشح لك العطر الأنسب مع خيار بديل' : 'Answer 4 questions for primary & alternate matches'}</p>
+                <span className="rounded-full bg-gold px-3 py-1 text-xs font-bold text-ink">{t(`وفّر ${o.was - o.price}`, `Save ${o.was - o.price}`)}</span>
+                <h3 className="mt-3 font-sans text-lg font-semibold">{t(o.name, o.nameEn)}</h3>
+                <p className="text-sm text-cream/70">{t(o.sub, o.subEn)}</p>
               </div>
-            )}
-
-            {quizStep === 0 && (
-              <div className="space-y-3 text-start">
-                <h3 className="text-sm md:text-base font-bold text-center">{lang === 'ar' ? '1. تبحث عن عطر لمن؟' : '1. Who is it for?'}</h3>
-                <button onClick={() => handleQuizAnswer('gender', 'men')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  🎩 {lang === 'ar' ? 'رجالي (فخم وجريء)' : 'Gentlemen'}
-                </button>
-                <button onClick={() => handleQuizAnswer('gender', 'women')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  👠 {lang === 'ar' ? 'نسائي (ناعم وساحر)' : 'Ladies'}
-                </button>
+              <div className="flex items-center justify-between">
+                <p><b className="font-display text-3xl">{o.price}</b> <span className="text-sm">{t('جنيه', 'EGP')}</span> <s className="text-sm text-cream/50">{o.was}</s></p>
+                <button onClick={() => setPicker(o)} className="btn bg-gold text-ink hover:brightness-110"><Gift className="h-4 w-4" />{t('اختار الريحات', 'Pick scents')}</button>
               </div>
-            )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
-            {quizStep === 1 && (
-              <div className="space-y-3 text-start">
-                <h3 className="text-sm md:text-base font-bold text-center">{lang === 'ar' ? '2. المناسبة الأساسية؟' : '2. Primary Occasion?'}</h3>
-                <button onClick={() => handleQuizAnswer('occasion', 'luxury')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  ✨ {lang === 'ar' ? 'مناسبات رسمية وفخمة' : 'Formal Luxury'}
-                </button>
-                <button onClick={() => handleQuizAnswer('occasion', 'dating')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  🕯️ {lang === 'ar' ? 'سهرات ومواعيد خاصة' : 'Date Nights'}
-                </button>
-                <button onClick={() => handleQuizAnswer('occasion', 'daily_office')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  💼 {lang === 'ar' ? 'عمل واستخدام يومي متكرر' : 'Daily & Office'}
-                </button>
-              </div>
-            )}
+function Edits() {
+  const { t } = useApp();
+  const counts = (g) => PERFUMES.filter((p) => p.gender === g).length;
+  const items = [
+    ['/women', 'edit-women', t('حريمي', 'Women'), counts('حريمي'), t('ست ماسكة زجاجة عطر العنابي', 'Woman holding an AL-3NABBE bottle')],
+    ['/men', 'edit-men', t('رجالي', 'Men'), counts('رجالي'), t('راجل ماسك زجاجة عطر العنابي', 'Man holding an AL-3NABBE bottle')],
+    ['/unisex', 'band', t('للجنسين', 'Unisex'), counts('يونيسكس'), t('مجموعة زجاجات العنابي', 'A row of AL-3NABBE bottles')],
+  ];
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-10">
+      <p className="eyebrow">{t('على مزاجك', 'Your way')}</p>
+      <h2 className="mb-5 text-4xl">{t('تختار منين؟', 'Where to start?')}</h2>
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        {items.map(([to, img, label, n, alt]) => (
+          <Link key={to} to={to} className="group relative block overflow-hidden rounded-3xl">
+            <img src={`/img/${img}.webp`} alt={alt} loading="lazy" width="600" height="750" className="aspect-[4/5] w-full object-cover transition duration-500 group-hover:scale-105" />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 text-white sm:p-5">
+              <h3 className="text-2xl sm:text-3xl">{label}</h3>
+              <p className="text-xs text-white/80 sm:text-sm">{n} {t('عطر', 'scents')}<span className="hidden sm:inline">{t(' · من 200 جنيه', ' · from EGP 200')}</span></p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
-            {quizStep === 2 && (
-              <div className="space-y-3 text-start">
-                <h3 className="text-sm md:text-base font-bold text-center">{lang === 'ar' ? '3. الطابع العطري المفضل؟' : '3. Scent Family?'}</h3>
-                <button onClick={() => handleQuizAnswer('profile', 'oriental')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  🪵 {lang === 'ar' ? 'أخشاب وعود وجلود دافئة' : 'Woods & Oud'}
-                </button>
-                <button onClick={() => handleQuizAnswer('profile', 'sweet')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  🍫 {lang === 'ar' ? 'حلويات وفانيليا وكراميل (Gourmand)' : 'Vanilla & Caramel'}
-                </button>
-                <button onClick={() => handleQuizAnswer('profile', 'fresh')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  🍋 {lang === 'ar' ? 'حمضيات وانتعاش مائي وزهور هادئة' : 'Fresh Aquatics'}
-                </button>
-              </div>
-            )}
-
-            {quizStep === 3 && (
-              <div className="space-y-3 text-start">
-                <h3 className="text-sm md:text-base font-bold text-center">{lang === 'ar' ? '4. الفصل المفضل؟' : '4. Season?'}</h3>
-                <button onClick={() => handleQuizAnswer('season', 'winter')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  ❄️ {lang === 'ar' ? 'أجواء شتوية وباردة (يحتاج ثبات كثيف)' : 'Winter'}
-                </button>
-                <button onClick={() => handleQuizAnswer('season', 'summer')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  ☀️ {lang === 'ar' ? 'أجواء صيفية ومعتدلة (يحتاج انتعاش خفيف)' : 'Summer'}
-                </button>
-                <button onClick={() => handleQuizAnswer('season', 'all')} className="w-full p-3.5 rounded-2xl border text-sm font-semibold hover:border-amber-500 transition bg-stone-950/40">
-                  🌍 {lang === 'ar' ? 'عطر جوكر صالح لكل الفصول' : 'All Seasons'}
-                </button>
-              </div>
-            )}
-
-            {quizStep === 4 && matchedPerfumes.primary && (
-              <div className="space-y-6">
-                <div>
-                  <Sparkles className="w-8 h-8 text-amber-500 mx-auto mb-1" />
-                  <span className="text-[11px] uppercase tracking-widest text-amber-500 font-black">
-                    {lang === 'ar' ? 'العطر الأنسب لذوقك 100%' : '100% Match'}
-                  </span>
-                  <h3 className="text-xl md:text-2xl font-black mt-1">
-                    {isRtl ? matchedPerfumes.primary.nameAr : matchedPerfumes.primary.name}
-                  </h3>
-                </div>
-
-                <div className="relative max-w-xs mx-auto h-64 rounded-2xl overflow-hidden border border-amber-500/40 shadow-xl">
-                  <img src={matchedPerfumes.primary.image} alt="" className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-4">
-                    <p className="text-xs text-stone-200">
-                      {isRtl ? matchedPerfumes.primary.notesAr : matchedPerfumes.primary.notesEn}
-                    </p>
-                  </div>
-                </div>
-
-                <button 
-                  onClick={() => addToCart(matchedPerfumes.primary)}
-                  className="w-full max-w-xs mx-auto bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'أضف للسلة (50ml)' : 'Add to Bag (50ml)'}</span>
-                </button>
-
-                {matchedPerfumes.alternative && (
-                  <div className="pt-4 border-t border-stone-800 space-y-3">
-                    <h4 className="text-xs font-bold text-stone-400">{lang === 'ar' ? 'عطر بديل قد يعجبك أيضاً:' : 'Alternative option:'}</h4>
-                    <div className="p-3 rounded-2xl border flex items-center justify-between max-w-xs mx-auto bg-stone-950 border-stone-800">
-                      <div className="flex items-center gap-2 text-start">
-                        <img src={matchedPerfumes.alternative.image} alt="" className="w-12 h-12 object-cover rounded-xl" />
-                        <div>
-                          <h5 className="font-bold text-xs">{isRtl ? matchedPerfumes.alternative.nameAr : matchedPerfumes.alternative.name}</h5>
-                          <span className="text-[11px] text-amber-500 font-bold">{matchedPerfumes.alternative.prices["50ml"]} ج.م</span>
-                        </div>
-                      </div>
-                      <button 
-                        onClick={() => addToCart(matchedPerfumes.alternative)}
-                        className="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 font-bold text-[11px]"
-                      >
-                        {lang === 'ar' ? 'طلب' : 'Add'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <button 
-                  onClick={() => setQuizStep(0)}
-                  className="text-xs text-stone-400 hover:text-amber-500 flex items-center justify-center gap-1 mx-auto"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'إعادة الاختبار' : 'Restart'}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* صفحة النقاط */}
-        {activeTab === 'rewards' && (
-          <div className="max-w-2xl mx-auto space-y-6">
-            {!session ? (
-              <div className="p-8 rounded-3xl border border-stone-800 bg-stone-900/60 text-center space-y-4">
-                <Award className="w-10 h-10 text-amber-500 mx-auto" />
-                <h2 className="text-xl font-bold">{lang === 'ar' ? 'نادي مكافآت العنابي' : 'Rewards Club'}</h2>
-                <p className="text-stone-400 text-xs">سجّل دخولك الآن بـ Google واكسب 50 نقطة ترحيبية فورية تُخصم من طلباتك.</p>
-                <button onClick={handleGoogleLogin} className="bg-amber-500 text-stone-950 font-bold px-6 py-2.5 rounded-2xl text-sm">
-                  الدخول بحساب Google
-                </button>
-              </div>
-            ) : (
-              <div className="p-6 md:p-8 rounded-3xl border border-stone-800 bg-stone-900/60 space-y-6">
-                <div className="flex justify-between items-center border-b border-stone-800 pb-4">
-                  <div className="flex items-center gap-3">
-                    {profile?.avatar_url && (
-                      <img src={profile.avatar_url} alt="" className="w-10 h-10 rounded-full border border-amber-500" />
-                    )}
-                    <div>
-                      <h2 className="text-base font-bold">{profile?.full_name}</h2>
-                      <span className="text-xs text-stone-400">{profile?.email}</span>
-                    </div>
-                  </div>
-                  <span className="text-xs bg-amber-500/10 text-amber-500 px-3 py-1 rounded-xl font-bold border border-amber-500/30">
-                    عضوية {profile?.tier || 'ذهبية'}
-                  </span>
-                </div>
-                <div className="p-5 rounded-2xl bg-stone-950 border border-stone-800 flex justify-between items-center">
-                  <div>
-                    <span className="text-xs text-stone-400">رصيدك المتاح من النقاط:</span>
-                    <div className="text-3xl font-black text-amber-500 mt-1">{profile?.points_balance || 0}</div>
-                    <span className="text-xs text-stone-400 mt-1 block">تساوي خصم {((profile?.points_balance || 0) * 0.5)} ج.م</span>
-                  </div>
-                  <button onClick={() => setIsCartOpen(true)} className="bg-amber-500 text-stone-950 text-xs px-4 py-2 rounded-xl font-bold">
-                    استخدمها في السلة
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </main>
+/* ---------- كارت العطر ---------- */
+function SizePicker({ p, size, setSize }) {
+  const { t } = useApp();
+  return (
+    <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={t('الحجم', 'Size')}>
+      {SIZES.map((s) => (
+        <button key={s} role="radio" aria-checked={size === s} onClick={() => setSize(s)}
+          className={`min-h-[44px] rounded-xl border text-xs font-semibold leading-tight transition ${size === s ? 'border-wine bg-wine text-white' : 'border-cream-line hover:border-wine dark:border-ink-line'}`}>
+          {s} {t('مل', 'ml')}<span className="block text-[11px] font-normal opacity-75">{p.prices[s]}</span>
+        </button>
+      ))}
     </div>
+  );
+}
+
+function ProductCard({ p }) {
+  const { t, lang, addItem } = useApp();
+  const [size, setSize] = useState(30);
+  return (
+    <article className="card flex flex-col overflow-hidden">
+      <Link to={`/p/${p.slug}`} className="block bg-white">
+        <img src={p.img} alt={t(`زجاجة عطر ${p.name}`, `${p.latin} perfume bottle`)} loading="lazy" width="420" height="565" className="aspect-[4/5] w-full object-contain p-3" />
+      </Link>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex-1">
+          <p className="text-xs muted">{lang === 'ar' ? `${p.family} · ${p.gender}` : `${EN.family[p.family]} · ${EN.gender[p.gender]}`}</p>
+          <h3 className="text-2xl leading-snug"><Link to={`/p/${p.slug}`} className="hover:text-wine dark:hover:text-gold">{pName(p, lang)}</Link></h3>
+          <p className="mt-1 line-clamp-2 text-sm muted">{pWhy(p, lang)}</p>
+        </div>
+        <SizePicker p={p} size={size} setSize={setSize} />
+        <button onClick={() => addItem(p, size)} className="btn-wine w-full px-3" aria-label={t(`ضيف ${p.name} ${size} مل بـ ${p.prices[size]} جنيه`, `Add ${p.latin} ${size} ml for EGP ${p.prices[size]}`)}><Plus className="h-4 w-4" />{t('ضيف', 'Add')} · {p.prices[size]}</button>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- قايمة العطور ---------- */
+function Catalog({ initialGender = 'all', heading = true }) {
+  const { t, lang } = useApp();
+  const [gender, setGender] = useState(initialGender);
+  const [family, setFamily] = useState('all');
+  const [q, setQ] = useState('');
+  useEffect(() => setGender(initialGender), [initialGender]);
+  const list = useMemo(() => {
+    const qq = q.trim().toLowerCase();
+    return PERFUMES.filter((p) => (gender === 'all' || p.gender === gender)
+      && (family === 'all' || p.family === family)
+      && (!qq || [p.name, p.latin, p.tags, p.inspired || '', p.family].join(' ').toLowerCase().includes(qq)));
+  }, [gender, family, q]);
+  const genders = [['all', t('الكل', 'All')], ['رجالي', t('رجالي', 'Men')], ['حريمي', t('حريمي', 'Women')], ['يونيسكس', t('للجنسين', 'Unisex')]];
+  const families = [['all', t('كل الريحات', 'All families')], ...['فريش', 'حلو', 'شرقي', 'خشبي'].map((f) => [f, lang === 'ar' ? f : EN.family[f]])];
+  return (
+    <div>
+      {heading && <h2 className="mb-4 text-3xl">{t('كل العطور', 'All scents')} <span className="font-sans text-base muted">({list.length})</span></h2>}
+      <div className="mb-5 space-y-3">
+        <label className="relative block max-w-md">
+          <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 muted ltr:left-4 rtl:right-4" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('دوّر باسم العطر أو ريحة زي «فانيليا»', 'Search by name or note, e.g. "vanilla"')} className="field ltr:pl-11 rtl:pr-11" />
+        </label>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">{genders.map(([v, l]) => <button key={v} onClick={() => setGender(v)} className={gender === v ? 'chip-on' : 'chip-off'}>{l}</button>)}</div>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">{families.map(([v, l]) => <button key={v} onClick={() => setFamily(v)} className={family === v ? 'chip-on' : 'chip-off'}>{l}</button>)}</div>
+      </div>
+      {list.length ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">{list.map((p) => <ProductCard key={p.slug} p={p} />)}</div>
+      ) : <p className="py-10 text-center muted">{t('مفيش عطر بالمواصفات دي. جرّب كلمة تانية أو اسألنا على واتساب.', 'No match. Try another word or ask us on WhatsApp.')}</p>}
+    </div>
+  );
+}
+
+function Products() {
+  const { t, lang } = useApp();
+  const best = bySlug(BESTSELLER);
+  return (
+    <section id="products" className="mx-auto max-w-6xl scroll-mt-28 space-y-10 px-4 py-10">
+      <div>
+        <p className="eyebrow">{t('القايمة', 'The menu')}</p>
+        <h2 className="text-4xl">{t('العطور', 'Scents')}</h2>
+      </div>
+      <div>
+        <h3 className="mb-3 text-2xl">{t('الأكثر مبيعًا', 'Bestseller')}</h3>
+        <div className="card grid overflow-hidden md:grid-cols-2">
+          <Link to={`/p/${best.slug}`} className="bg-white"><img src={best.img} alt={t(`زجاجة عطر ${best.name}`, `${best.latin} bottle`)} loading="lazy" width="420" height="565" className="mx-auto aspect-[4/5] max-h-[420px] object-contain p-4" /></Link>
+          <div className="flex flex-col justify-center gap-3 p-6">
+            <h4 className="font-display text-4xl">{pName(best, lang)}</h4>
+            <p className="muted">{pWhy(best, lang)}</p>
+            <p className="text-sm muted">{t('من', 'From')} <b className="text-ink dark:text-cream">{minPrice(best)}</b> {t('جنيه', 'EGP')}</p>
+            <Link to={`/p/${best.slug}`} className="btn-wine w-fit">{t('شوف التفاصيل', 'See details')}<ChevronLeft className="h-4 w-4 ltr:rotate-180" /></Link>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-3 text-2xl">{t('الجديد', 'New arrivals')}</h3>
+        <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
+          {NEW_ARRIVALS.map(bySlug).map((p) => <div key={p.slug} className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[23%]"><ProductCard p={p} /></div>)}
+        </div>
+      </div>
+      <Catalog />
+    </section>
+  );
+}
+
+function Reviews() {
+  const { t } = useApp();
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-10">
+      <p className="eyebrow">{t('آراء العملاء', 'Reviews')}</p>
+      <h2 className="text-4xl">{t('كلامهم بعد ما جرّبوا', 'In their words')}</h2>
+      <p className="mb-5 mt-1 text-sm muted">{t('رسايل وصلتنا على واتساب، بنفس كلامهم.', 'Messages we received on WhatsApp, unedited.')}</p>
+      <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2" dir="rtl">
+        {REVIEWS.map((r, i) => (
+          <blockquote key={i} className="card w-[82%] shrink-0 snap-start p-5 text-[15px] leading-relaxed sm:w-[45%] lg:w-[31%]">
+            <span className="mb-2 block font-display text-4xl leading-none text-wine dark:text-gold">”</span>{r}
+          </blockquote>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Story() {
+  const { t } = useApp();
+  return (
+    <section id="story" className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-2">
+      <img src="/img/band.webp" alt={t('زجاجات عطور العنابي', 'AL-3NABBE bottles')} loading="lazy" width="1200" height="619" className="w-full rounded-[2rem] object-cover" />
+      <div className="space-y-4">
+        <p className="eyebrow">{t('البراند', 'The brand')}</p>
+        <h2 className="text-4xl">{t('من مصر، بتركيبة خاصة', 'Made in Egypt, our own blends')}</h2>
+        <p className="muted leading-relaxed">{t('العنابي براند عطور مصري. التركيبات بتتعمل هنا في مصر من زيوت عطرية مركّزة، وبتتعبّى في إزازة زجاج بليبل البراند. كل عطر بيتعبّى على طلبك.', 'AL-3NABBE is an Egyptian perfume brand. Every blend is made here from concentrated oils and bottled to order under our label.')}</p>
+        <dl className="grid grid-cols-3 gap-3 text-center">
+          {[[29, t('عطر', 'scents')], [3, t('أحجام', 'sizes')], [2, t('محافظات توصيل', 'delivery areas')]].map(([n, l]) => (
+            <div key={l} className="card p-4"><dt className="font-display text-4xl text-wine dark:text-gold">{n}</dt><dd className="text-sm muted">{l}</dd></div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function How() {
+  const { t } = useApp();
+  const steps = [
+    [t('اختار العطر والحجم', 'Pick a scent and size'), t('اختار الحجم من الكارت ودوس «ضيف». هتفضل في نفس الصفحة وتكمّل تختار.', 'Choose a size on the card and tap Add. You stay on the page and keep browsing.')],
+    [t('راجع طلبك', 'Review your order'), t('من زرار الشنطة فوق هتشوف العطور والإجمالي، وتكتب اسمك وعنوانك وطريقة الدفع.', 'Open the bag at the top to see items and total, then add your name, address and payment method.')],
+    [t('ابعته على واتساب', 'Send it on WhatsApp'), t('الطلب بيتسجّل عندنا وبيتفتح لك واتساب برسالة جاهزة، نأكد معاك سعر التوصيل والميعاد.', 'Your order is saved and WhatsApp opens with a ready message; we confirm delivery fee and timing with you.')],
+  ];
+  return (
+    <section id="how" className="mx-auto max-w-6xl px-4 py-10">
+      <p className="eyebrow">{t('الطلب', 'Ordering')}</p>
+      <h2 className="mb-5 text-4xl">{t('تلات خطوات', 'Three steps')}</h2>
+      <ol className="grid gap-4 md:grid-cols-3">
+        {steps.map(([h, d], i) => (
+          <li key={i} className="card p-5"><span className="font-display text-4xl text-wine dark:text-gold">0{i + 1}</span><h3 className="mt-2 font-sans text-lg font-semibold">{h}</h3><p className="mt-1 text-sm muted">{d}</p></li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function DeliveryInfo() {
+  const { t } = useApp();
+  const rows = [
+    [Truck, t('التوصيل', 'Delivery'), t('بنوصل للقاهرة والجيزة، وسعر التوصيل بنأكده معاك على واتساب قبل التجهيز.', 'We deliver in Cairo and Giza; we confirm the delivery fee with you on WhatsApp before preparing.')],
+    [Clock, t('المدة', 'Timing'), t(`التجهيز والتوصيل بياخدوا ${STORE.deliveryDays}.`, 'Preparation and delivery take up to a week from your order.')],
+    [Wallet, t('الدفع', 'Payment'), t('إنستاباي، أو اتصالات كاش، أو كاش عند الاستلام.', 'InstaPay, Etisalat Cash, or cash on delivery.')],
+  ];
+  return (
+    <div className="grid gap-3 md:grid-cols-3">
+      {rows.map(([I, h, d]) => (
+        <div key={h} className="card flex gap-3 p-5"><I className="mt-1 h-5 w-5 shrink-0 text-wine dark:text-gold" /><div><h3 className="font-sans font-semibold">{h}</h3><p className="text-sm muted">{d}</p></div></div>
+      ))}
+    </div>
+  );
+}
+
+function Delivery() {
+  const { t } = useApp();
+  return (
+    <section id="delivery" className="mx-auto max-w-6xl px-4 py-10">
+      <p className="eyebrow">{t('التوصيل والدفع', 'Delivery & payment')}</p>
+      <h2 className="mb-5 text-4xl">{t('بنوصل إزاي وبتدفع إزاي', 'How we deliver and how you pay')}</h2>
+      <DeliveryInfo />
+    </section>
+  );
+}
+
+/* ---------- صفحة العطر ---------- */
+function ProductPage({ p }) {
+  const { t, lang, addItem } = useApp();
+  const [size, setSize] = useState(30);
+  const similar = useMemo(() => PERFUMES.filter((x) => x.slug !== p.slug && x.family === p.family).sort((a, b) => (a.gender === p.gender ? -1 : 1) - (b.gender === p.gender ? -1 : 1)).slice(0, 4), [p]);
+  useEffect(() => setMeta({
+    title: t(`${p.name} — ${p.family} ${p.gender} | العنابي للعطور`, `${p.latin} — ${EN.family[p.family]} | AL-3NABBE`),
+    description: t(`${p.name} عطر ${p.family} ${p.gender} من العنابي. ${p.why} 30 مل ${p.prices[30]} جنيه، 50 مل ${p.prices[50]}، 100 مل ${p.prices[100]}.`, `${p.latin}: ${pWhy(p, 'en')} 30 ml EGP ${p.prices[30]}.`),
+    path: `/p/${p.slug}`,
+    image: p.img,
+    ld: {
+      '@context': 'https://schema.org', '@type': 'Product', name: `${p.name} (${p.latin})`, image: STORE.siteUrl + p.img,
+      description: p.why, brand: { '@type': 'Brand', name: 'العنابي' }, category: 'Perfume',
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'EGP', lowPrice: minPrice(p), highPrice: Math.max(...Object.values(p.prices)), offerCount: 3, availability: 'https://schema.org/InStock' },
+    },
+  }), [p, lang]);
+  const tiers = p.notes ? [['top', t('المقدمة', 'Top')], ['heart', t('القلب', 'Heart')], ['base', t('القاعدة', 'Base')]].filter(([k]) => p.notes[k]?.length) : [];
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <nav className="mb-4 text-sm muted" aria-label="breadcrumb"><Link to="/#products" className="hover:text-wine">{t('القايمة', 'Menu')}</Link> / <span>{pName(p, lang)}</span></nav>
+      <div className="grid gap-8 md:grid-cols-2">
+        <div className="card overflow-hidden bg-white md:sticky md:top-24 md:self-start" style={{ boxShadow: `0 30px 80px -40px ${p.tint}` }}>
+          <img src={p.img} alt={t(`زجاجة عطر ${p.name}`, `${p.latin} perfume bottle`)} width="420" height="565" className="mx-auto aspect-[4/5] w-full max-w-md object-contain p-6" />
+        </div>
+        <div className="space-y-6">
+          <div>
+            <p className="eyebrow">{p.latin.toUpperCase()} · {lang === 'ar' ? p.family : EN.family[p.family]}</p>
+            <h1 className="text-5xl md:text-6xl">{pName(p, lang)}</h1>
+            <p className="mt-2 muted">{lang === 'ar' ? `${p.family} · ${p.gender} · مناسب لـ${p.occasions.join(' و')}` : `${EN.family[p.family]} · ${EN.gender[p.gender]} · ${p.occasions.map((o) => EN.occasion[o]).join(', ')}`}</p>
+            {p.inspired && <p className="mt-1 text-sm">{t('مستوحى من', 'Inspired by')} <b>{p.inspired}</b></p>}
+          </div>
+          <div className="card space-y-4 p-5">
+            <SizePicker p={p} size={size} setSize={setSize} />
+            <button onClick={() => addItem(p, size)} className="btn-wine w-full text-base"><ShoppingBag className="h-5 w-5" />{t(`ضيفه لطلبك · ${p.prices[size]} جنيه`, `Add to order · EGP ${p.prices[size]}`)}</button>
+            <a href={waLink(t(`عندي سؤال عن عطر ${p.name}`, `I have a question about ${p.latin}`))} target="_blank" rel="noopener" className="btn-ghost w-full"><MessageCircle className="h-4 w-4" />{t('اسأل عنه على واتساب', 'Ask on WhatsApp')}</a>
+          </div>
+          {tiers.length > 0 && (
+            <div className="card divide-y divide-cream-line dark:divide-ink-line">
+              {tiers.map(([k, label]) => (
+                <div key={k} className="flex gap-4 p-4">
+                  <span className="w-16 shrink-0 text-sm muted">{label}</span>
+                  <div className="flex flex-wrap gap-1.5">{p.notes[k].map((x) => <span key={x} className="rounded-full border border-cream-line px-3 py-1 text-sm dark:border-ink-line">{lang === 'ar' ? x : noteEn(x)}</span>)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {lang === 'ar' && (
+            <div className="space-y-4">
+              <div><h2 className="text-2xl">مين يناسبه العطر ده؟</h2><p className="mt-1 muted leading-relaxed">{p.suits}</p></div>
+              <div><h2 className="text-2xl">لو هدية</h2><p className="mt-1 muted leading-relaxed">{p.gift}</p></div>
+            </div>
+          )}
+          {p.inspired && <p className="rounded-2xl bg-cream p-4 text-sm leading-relaxed dark:bg-ink-soft">{t(`شبه إيه؟ مستوحى من ${p.inspired}. دي تركيبة العنابي الخاصة، مش نسخة أصلية من البراند.`, `Inspired by ${p.inspired}. This is AL-3NABBE's own blend, not an original product of that brand.`)}</p>}
+        </div>
+      </div>
+      <div className="mt-12"><DeliveryInfo /></div>
+      {similar.length > 0 && (
+        <section className="mt-12">
+          <h2 className="mb-4 text-3xl">{t('عطور تانية زيه', 'You may also like')}</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">{similar.map((x) => <ProductCard key={x.slug} p={x} />)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function CatalogPage({ gender }) {
+  const { t, lang } = useApp();
+  const map = { men: 'رجالي', women: 'حريمي', unisex: 'يونيسكس' };
+  const g = map[gender];
+  const title = { men: t('عطور رجالي', "Men's scents"), women: t('عطور حريمي', "Women's scents"), unisex: t('عطور للجنسين', 'Unisex scents') }[gender];
+  useEffect(() => setMeta({ title: `${title} | ${t('العنابي للعطور', 'AL-3NABBE')}`, description: t(`${title} من العنابي، تبدأ من 200 جنيه. توصيل داخل القاهرة والجيزة.`, `${title} from AL-3NABBE, from EGP 200.`), path: `/${gender}` }), [gender, lang]);
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-8">
+      <h1 className="mb-6 text-5xl">{title}</h1>
+      <Catalog initialGender={g} heading={false} />
+    </section>
+  );
+}
+
+/* ---------- السلة والطلب ---------- */
+function itemInfo(i, lang) {
+  if (i.offerId) {
+    const o = OFFERS.find((x) => x.id === i.offerId);
+    const sizes = o.id === 'gift' ? [50, 30] : null;
+    const names = i.picks.map((s, k) => `${pName(bySlug(s), lang)}${sizes ? ` (${sizes[k]} ${lang === 'ar' ? 'مل' : 'ml'})` : ''}`);
+    return { title: lang === 'ar' ? o.name : o.nameEn, sub: names.join(' · '), img: bySlug(i.picks[0])?.img };
+  }
+  const p = bySlug(i.slug);
+  return { title: pName(p, lang), sub: lang === 'ar' ? `${i.size} مل` : `${i.size} ml`, img: p.img };
+}
+
+function CartDrawer({ onClose }) {
+  const { t, lang, cart, setQty, setCart, profile, setProfile, setOrders, session, login, showToast, go } = useApp();
+  const [form, setForm] = useState(() => { try { return { name: '', phone: '', zone: '', address: '', payment: '', notes: '', ...JSON.parse(localStorage.getItem('el3nabbe_customer') || '{}') }; } catch { return { name: '', phone: '', zone: '', address: '', payment: '', notes: '' }; } });
+  const [errors, setErrors] = useState({});
+  const [redeem, setRedeem] = useState(0);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (profile?.full_name && !form.name) setForm((f) => ({ ...f, name: profile.full_name })); }, [profile]);
+  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+
+  const subtotal = cart.reduce((a, i) => a + i.price * i.qty, 0);
+  const earned = Math.round(subtotal * POINT_RATE);
+  const maxRedeem = profile ? Math.min(profile.points_balance || 0, Math.floor(subtotal / POINT_VALUE)) : 0;
+  const discount = Math.min(redeem, maxRedeem) * POINT_VALUE;
+  const total = Math.max(0, subtotal - discount);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const err = {};
+    if (form.name.trim().length < 2) err.name = t('اكتب اسمك', 'Enter your name');
+    if (!isEgMobile(form.phone)) err.phone = t('رقم موبايل مصري من 11 رقم يبدأ بـ 01', 'Egyptian mobile: 11 digits starting with 01');
+    if (!form.zone) err.zone = t('اختار المحافظة', 'Choose an area');
+    if (form.address.trim().length < 6) err.address = t('اكتب العنوان بالتفصيل', 'Enter your full address');
+    if (!form.payment) err.payment = t('اختار طريقة الدفع', 'Choose a payment method');
+    setErrors(err);
+    if (Object.keys(err).length) return;
+
+    // نفتح نافذة واتساب فورًا عشان الموبايل مايمنعهاش
+    const win = window.open('', '_blank');
+    setBusy(true);
+    localStorage.setItem('el3nabbe_customer', JSON.stringify({ name: form.name, phone: form.phone, zone: form.zone, address: form.address, payment: form.payment }));
+    const used = Math.min(redeem, maxRedeem);
+    const items = cart.map((i) => {
+      const info = itemInfo(i, 'ar');
+      return i.offerId
+        ? { offerId: i.offerId, nameAr: `${info.title}: ${info.sub}`, name: itemInfo(i, 'en').title, picks: i.picks, chosenSize: 'offer', qty: i.qty, price: i.price }
+        : { slug: i.slug, nameAr: bySlug(i.slug).name, name: bySlug(i.slug).latin, chosenSize: `${i.size}ml`, qty: i.qty, price: i.price };
+    });
+
+    let orderRef = '';
+    if (supabase) {
+      try {
+        const { data } = await supabase.from('orders').insert([{
+          user_id: profile?.id || null,
+          customer_name: form.name.trim(),
+          customer_phone: cleanPhone(form.phone),
+          shipping_address: `${form.zone} — ${form.address.trim()} | الدفع: ${form.payment}${form.notes ? ` | ملاحظات: ${form.notes}` : ''}`,
+          items, subtotal, discount, points_used: used, total, status: 'قيد التنفيذ',
+        }]).select();
+        if (data?.[0]) { orderRef = String(data[0].id).slice(0, 8); setOrders((o) => [data[0], ...o]); }
+        if (profile) {
+          const bal = (profile.points_balance || 0) - used + earned;
+          await supabase.from('profiles').update({ points_balance: bal }).eq('id', profile.id);
+          if (used > 0) await supabase.from('points_ledger').insert([{ user_id: profile.id, amount: -used, description: `استبدال نقاط لطلب بقيمة ${discount} جنيه` }]);
+          setProfile((p) => ({ ...p, points_balance: bal }));
+        }
+      } catch (_) { /* الطلب لسه هيتبعت على واتساب */ }
+    }
+
+    const lines = items.map((i) => `• ${i.nameAr}${i.chosenSize !== 'offer' ? ` (${i.chosenSize.replace('ml', ' مل')})` : ''} × ${i.qty} = ${i.price * i.qty} جنيه`).join('\n');
+    const msg = [
+      `*طلب جديد — العنابي للعطور*${orderRef ? ` #${orderRef}` : ''}`, '',
+      `الاسم: ${form.name.trim()}`, `الموبايل: ${cleanPhone(form.phone)}`, `المحافظة: ${form.zone}`, `العنوان: ${form.address.trim()}`, `الدفع: ${form.payment}`,
+      form.notes ? `ملاحظات: ${form.notes}` : null, '', '*الطلب:*', lines, '',
+      `الإجمالي: ${subtotal} جنيه`, discount ? `خصم النقاط: ${discount} جنيه` : null, `*المطلوب: ${total} جنيه + التوصيل*`,
+    ].filter((x) => x !== null).join('\n');
+    const url = waLink(msg);
+    if (win) win.location.href = url; else window.location.href = url;
+    setCart([]); setRedeem(0); setBusy(false); onClose();
+    showToast(t('طلبك اتسجّل واتفتح واتساب. ابعت الرسالة عشان نأكد معاك.', 'Order saved and WhatsApp opened. Send the message so we can confirm.'));
+  };
+
+  const err = (k) => errors[k] && <p className="mt-1 text-xs text-wine-light">{errors[k]}</p>;
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
+      <aside role="dialog" aria-modal="true" aria-label={t('طلبك', 'Your order')} onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-md flex-col bg-cream-soft dark:bg-ink">
+        <div className="flex items-center justify-between border-b border-cream-line p-4 dark:border-ink-line">
+          <h2 className="text-2xl">{t('طلبك', 'Your order')}</h2>
+          <button onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full border border-cream-line dark:border-ink-line" aria-label={t('قفل', 'Close')}><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {cart.length === 0 ? (
+            <div className="py-16 text-center muted">
+              <ShoppingBag className="mx-auto mb-3 h-10 w-10 stroke-1" />
+              <p>{t('لسه مفيش عطر في طلبك.', 'Your order is empty.')}</p>
+              <button onClick={() => { onClose(); go('/#products'); }} className="btn-wine mt-4">{t('اختار من القايمة', 'Browse scents')}</button>
+            </div>
+          ) : (
+            <>
+              <ul className="space-y-2">
+                {cart.map((i) => {
+                  const info = itemInfo(i, lang);
+                  return (
+                    <li key={i.key} className="card flex items-center gap-3 p-3">
+                      <img src={info.img} alt="" width="56" height="70" className="h-16 w-14 rounded-xl bg-white object-contain" />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold">{info.title}</p>
+                        <p className="truncate text-xs muted">{info.sub}</p>
+                        <p className="text-sm">{fmt(i.price * i.qty, lang)}</p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setQty(i.key, -1)} className="grid h-10 w-10 place-items-center rounded-full border border-cream-line dark:border-ink-line" aria-label={t('قلّل', 'Decrease')}><Minus className="h-4 w-4" /></button>
+                        <span className="w-6 text-center font-semibold">{i.qty}</span>
+                        <button onClick={() => setQty(i.key, 1)} className="grid h-10 w-10 place-items-center rounded-full border border-cream-line dark:border-ink-line" aria-label={t('زوّد', 'Increase')}><Plus className="h-4 w-4" /></button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {profile && maxRedeem >= 10 && (
+                <div className="rounded-2xl bg-gold/15 p-4 text-sm">
+                  <div className="mb-2 flex justify-between"><span>{t('استخدم نقاطك', 'Use your points')}</span><b>{Math.min(redeem, maxRedeem)} = {fmt(discount, lang)}</b></div>
+                  <input type="range" min="0" max={maxRedeem} step="10" value={Math.min(redeem, maxRedeem)} onChange={(e) => setRedeem(Number(e.target.value))} className="w-full accent-wine" aria-label={t('النقاط المستخدمة', 'Points used')} />
+                  <p className="mt-1 text-xs muted">{t('رصيدك', 'Balance')}: {profile.points_balance}</p>
+                </div>
+              )}
+              {!session && supabase && (
+                <button onClick={login} className="w-full rounded-2xl border border-dashed border-gold/60 p-3 text-sm"><Award className="mb-0.5 inline h-4 w-4 text-gold" /> {t(`سجّل دخول بجوجل واكسب ${earned} نقطة من الطلب ده`, `Sign in with Google to earn ${earned} points on this order`)}</button>
+              )}
+
+              <dl className="space-y-1.5 border-t border-cream-line pt-3 text-sm dark:border-ink-line">
+                <div className="flex justify-between"><dt className="muted">{t('العطور', 'Items')}</dt><dd>{fmt(subtotal, lang)}</dd></div>
+                {discount > 0 && <div className="flex justify-between text-emerald-600 dark:text-emerald-400"><dt>{t('خصم النقاط', 'Points discount')}</dt><dd>−{fmt(discount, lang)}</dd></div>}
+                <div className="flex justify-between"><dt className="muted">{t('التوصيل', 'Delivery')}</dt><dd className="muted">{t('بنأكده معاك على واتساب', 'Confirmed on WhatsApp')}</dd></div>
+                <div className="flex justify-between pt-1 text-lg font-semibold"><dt>{t('الإجمالي', 'Total')}</dt><dd>{fmt(total, lang)}</dd></div>
+                {session && <p className="text-xs text-gold">+{earned} {t('نقطة هتتضاف لرصيدك', 'points will be added')}</p>}
+              </dl>
+
+              <form id="checkout" onSubmit={submit} noValidate className="space-y-3 border-t border-cream-line pt-4 dark:border-ink-line">
+                <div><label className="mb-1 block text-sm" htmlFor="f-name">{t('الاسم', 'Name')}</label><input id="f-name" autoComplete="name" value={form.name} onChange={set('name')} className="field" />{err('name')}</div>
+                <div><label className="mb-1 block text-sm" htmlFor="f-phone">{t('الموبايل (واتساب)', 'Mobile (WhatsApp)')}</label><input id="f-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" dir="ltr" value={form.phone} onChange={set('phone')} className="field text-left" />{err('phone')}</div>
+                <div><label className="mb-1 block text-sm" htmlFor="f-zone">{t('المحافظة', 'Area')}</label>
+                  <select id="f-zone" value={form.zone} onChange={set('zone')} className="field"><option value="">{t('اختار', 'Choose')}</option>{STORE.zones.map((z) => <option key={z} value={z}>{z}</option>)}</select>{err('zone')}</div>
+                <div><label className="mb-1 block text-sm" htmlFor="f-addr">{t('العنوان', 'Address')}</label><textarea id="f-addr" rows="2" autoComplete="street-address" placeholder={t('المنطقة، الشارع، العمارة، الدور', 'Area, street, building, floor')} value={form.address} onChange={set('address')} className="field py-3" />{err('address')}</div>
+                <fieldset><legend className="mb-1 text-sm">{t('الدفع', 'Payment')}</legend>
+                  <div className="flex flex-wrap gap-2">{STORE.payments.map((pm) => <button type="button" key={pm} onClick={() => setForm({ ...form, payment: pm })} className={form.payment === pm ? 'chip-on' : 'chip-off'}>{pm}</button>)}</div>{err('payment')}</fieldset>
+                <div><label className="mb-1 block text-sm" htmlFor="f-notes">{t('ملاحظات (اختياري)', 'Notes (optional)')}</label><input id="f-notes" value={form.notes} onChange={set('notes')} className="field" /></div>
+              </form>
+            </>
+          )}
+        </div>
+        {cart.length > 0 && (
+          <div className="border-t border-cream-line p-4 dark:border-ink-line">
+            <button form="checkout" type="submit" disabled={busy} className="btn w-full bg-[#1fa855] text-base text-white hover:brightness-110 disabled:opacity-60">
+              <MessageCircle className="h-5 w-5" />{busy ? t('بنسجّل طلبك…', 'Saving…') : t(`ابعت الطلب على واتساب · ${total} جنيه`, `Send order on WhatsApp · EGP ${total}`)}
+            </button>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function OfferPicker({ offer, onClose }) {
+  const { t, lang, addOffer } = useApp();
+  const [picks, setPicks] = useState([]);
+  const [q, setQ] = useState('');
+  const list = PERFUMES.filter((p) => !q || [p.name, p.latin, p.tags].join(' ').toLowerCase().includes(q.toLowerCase()));
+  const toggle = (slug) => setPicks((s) => (s.includes(slug) ? s.filter((x) => x !== slug) : s.length < offer.picks ? [...s, slug] : s));
+  const label = offer.id === 'gift' ? [t('الـ 50 مل', 'The 50 ml'), t('الـ 30 مل', 'The 30 ml')] : null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-t-[2rem] bg-cream-soft dark:bg-ink sm:rounded-[2rem]">
+        <div className="flex items-start justify-between gap-3 p-5">
+          <div><h2 className="text-2xl">{lang === 'ar' ? offer.name : offer.nameEn}</h2><p className="text-sm muted">{t(`اختار ${offer.picks} ريحات`, `Pick ${offer.picks} scents`)} · {picks.length}/{offer.picks}{label && picks.length ? ` — ${picks.map((s, i) => `${label[i]}: ${pName(bySlug(s), lang)}`).join('، ')}` : ''}</p></div>
+          <button onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-cream-line dark:border-ink-line" aria-label={t('قفل', 'Close')}><X className="h-5 w-5" /></button>
+        </div>
+        <div className="px-5"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('دوّر', 'Search')} className="field" /></div>
+        <div className="grid flex-1 grid-cols-3 gap-2 overflow-y-auto p-5 sm:grid-cols-4">
+          {list.map((p) => {
+            const on = picks.includes(p.slug);
+            return (
+              <button key={p.slug} onClick={() => toggle(p.slug)} aria-pressed={on} className={`relative rounded-2xl border p-2 text-center text-sm transition ${on ? 'border-wine ring-2 ring-wine' : 'border-cream-line dark:border-ink-line'}`}>
+                {on && <span className="absolute top-1.5 grid h-6 w-6 place-items-center rounded-full bg-wine text-xs text-white ltr:right-1.5 rtl:left-1.5">{picks.indexOf(p.slug) + 1}</span>}
+                <img src={p.img} alt="" loading="lazy" width="420" height="565" className="mx-auto aspect-[4/5] w-full rounded-xl bg-white object-contain" />
+                <span className="mt-1 block leading-tight">{pName(p, lang)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="border-t border-cream-line p-4 dark:border-ink-line">
+          <button disabled={picks.length !== offer.picks} onClick={() => addOffer(offer, picks)} className="btn-wine w-full disabled:opacity-50">
+            {picks.length === offer.picks ? t(`ضيف العرض · ${offer.price} جنيه`, `Add offer · EGP ${offer.price}`) : t(`فاضل ${offer.picks - picks.length}`, `${offer.picks - picks.length} more to pick`)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- المستكشف ---------- */
+function QuizPage() {
+  const { t, lang } = useApp();
+  const [step, setStep] = useState(0);
+  const [a, setA] = useState({});
+  useEffect(() => setMeta({ title: t('ساعدني أختار عطر | العنابي', 'Scent finder | AL-3NABBE'), description: t('جاوب على 4 أسئلة وهنرشحلك أنسب عطر من 29 عطر العنابي.', 'Answer 4 questions and we will suggest the right AL-3NABBE scent.'), path: '/quiz' }), [lang]);
+  const Q = [
+    ['gender', t('العطر لمين؟', 'Who is it for?'), [['رجالي', t('رجالي', 'Men')], ['حريمي', t('حريمي', 'Women')], ['any', t('مش فارقة', 'Either')]]],
+    ['occasion', t('هتلبسه فين أكتر؟', 'Where will you wear it most?'), [['day', t('الشغل وكل يوم', 'Work & everyday')], ['سهرة', t('السهرات', 'Evenings')], ['فرح', t('الأفراح والمناسبات', 'Weddings & events')]]],
+    ['family', t('بتحب ريحة إيه؟', 'Which scent style?'), [['فريش', t('فريش ومنعش', 'Fresh')], ['حلو', t('حلو وفانيليا', 'Sweet & vanilla')], ['شرقي', t('شرقي وعود وخشب', 'Oriental, oud & woods')]]],
+    ['weight', t('تقيل ولا خفيف؟', 'Light or heavy?'), [[1, t('خفيف — للصيف', 'Light — summer')], [2, t('وسط', 'Medium')], [3, t('تقيل — للشتا', 'Heavy — winter')]]],
+  ];
+  const results = useMemo(() => {
+    if (step < Q.length) return [];
+    return PERFUMES.map((p) => {
+      let s = 0;
+      if (a.gender === 'any' || p.gender === a.gender) s += 4; else if (p.gender === 'يونيسكس') s += 3; else s -= 10;
+      if (a.occasion === 'day' ? p.occasions.some((o) => o === 'دوام' || o === 'كل يوم') : p.occasions.includes(a.occasion)) s += 2;
+      if (p.family === a.family || (a.family === 'شرقي' && p.family === 'خشبي')) s += 3;
+      s -= Math.abs(p.weight - a.weight);
+      return [s, p];
+    }).sort((x, y) => y[0] - x[0]).slice(0, 3).map(([, p]) => p);
+  }, [step]);
+  const answer = (k, v) => { setA({ ...a, [k]: v }); setStep(step + 1); };
+  return (
+    <section className="mx-auto max-w-3xl px-4 py-10">
+      <p className="eyebrow">{t('المستكشف', 'Scent finder')}</p>
+      <h1 className="mb-6 text-5xl">{t('ساعدني أختار', 'Help me choose')}</h1>
+      {step < Q.length ? (
+        <div className="card p-6">
+          <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-cream-line dark:bg-ink-line"><div className="h-full bg-wine transition-all" style={{ width: `${(step / Q.length) * 100}%` }} /></div>
+          <p className="text-sm muted">{step + 1} / {Q.length}</p>
+          <h2 className="mb-4 text-3xl">{Q[step][1]}</h2>
+          <div className="grid gap-2">{Q[step][2].map(([v, l]) => <button key={v} onClick={() => answer(Q[step][0], v)} className="min-h-[52px] rounded-2xl border border-cream-line px-4 text-start transition hover:border-wine dark:border-ink-line">{l}</button>)}</div>
+          {step > 0 && <button onClick={() => setStep(step - 1)} className="mt-4 min-h-[44px] text-sm muted">{t('رجوع', 'Back')}</button>}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <p className="flex items-center gap-2 text-lg"><Sparkles className="h-5 w-5 text-gold" />{t('دول الأنسب ليك:', 'Your best matches:')}</p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{results.map((p) => <ProductCard key={p.slug} p={p} />)}</div>
+          <button onClick={() => { setStep(0); setA({}); }} className="btn-ghost"><RefreshCw className="h-4 w-4" />{t('جرّب تاني', 'Start over')}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- طلباتي والنقاط ---------- */
+function OrdersPage() {
+  const { t, lang, orders, session, login, cart, setCartOpen } = useApp();
+  useEffect(() => setMeta({ title: t('طلباتي | العنابي', 'My orders | AL-3NABBE'), description: t('تابع طلباتك من العنابي للعطور.', 'Track your AL-3NABBE orders.'), path: '/orders' }), [lang]);
+  return (
+    <section className="mx-auto max-w-3xl space-y-5 px-4 py-10">
+      <h1 className="text-5xl">{t('طلباتي', 'My orders')}</h1>
+      {cart.length > 0 && <button onClick={() => setCartOpen(true)} className="card flex w-full items-center justify-between p-4 text-start"><span><Clock className="mb-0.5 inline h-4 w-4 text-gold" /> {t(`عندك ${cart.length} حاجة في الطلب لسه ماتبعتتش`, `${cart.length} item(s) not sent yet`)}</span><span className="text-wine dark:text-gold">{t('كمّل', 'Continue')}</span></button>}
+      {!session ? (
+        <div className="card p-6 text-center"><Package className="mx-auto mb-2 h-8 w-8 text-gold" /><p className="mb-4 muted">{t('سجّل دخول بجوجل عشان تشوف طلباتك القديمة وحالتها.', 'Sign in with Google to see your past orders.')}</p><button onClick={login} className="btn-wine">{t('دخول بجوجل', 'Sign in with Google')}</button></div>
+      ) : orders.length === 0 ? (
+        <p className="py-10 text-center muted">{t('لسه مفيش طلبات.', 'No orders yet.')}</p>
+      ) : (
+        <ul className="space-y-3">
+          {orders.map((o) => (
+            <li key={o.id} className="card space-y-2 p-5">
+              <div className="flex items-center justify-between"><span className="text-sm muted">{new Date(o.created_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</span><span className="rounded-full bg-wine/10 px-3 py-1 text-xs font-semibold text-wine dark:text-gold">{o.status || 'قيد التنفيذ'}</span></div>
+              <ul className="text-sm">{o.items?.map((it, k) => <li key={k} className="flex justify-between gap-2"><span>• {lang === 'ar' ? it.nameAr : it.name || it.nameAr} {it.chosenSize && it.chosenSize !== 'offer' ? `(${it.chosenSize})` : ''} × {it.qty}</span><span className="muted">{it.price * it.qty}</span></li>)}</ul>
+              <p className="font-semibold">{fmt(o.total, lang)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RewardsPage() {
+  const { t, lang, session, profile, login, go } = useApp();
+  useEffect(() => setMeta({ title: t('نقاط العنابي', 'AL-3NABBE points'), description: t('اكسب نقاط مع كل طلب واستخدمها خصم على طلباتك الجاية.', 'Earn points on every order and use them as a discount.'), path: '/rewards' }), [lang]);
+  return (
+    <section className="mx-auto max-w-3xl space-y-5 px-4 py-10">
+      <h1 className="text-5xl">{t('النقاط', 'Points')}</h1>
+      <div className="card grid gap-3 p-5 text-sm sm:grid-cols-2">
+        <p><b>{t('بتكسب إزاي؟', 'How you earn')}</b><br /><span className="muted">{t('١٠٪ من قيمة كل طلب بتتحول نقاط.', '10% of every order becomes points.')}</span></p>
+        <p><b>{t('بتستخدمها إزاي؟', 'How you use them')}</b><br /><span className="muted">{t('كل نقطة بنص جنيه خصم، من شاشة الطلب.', 'Each point is EGP 0.5 off, right in your order.')}</span></p>
+      </div>
+      {!session ? (
+        <div className="card p-6 text-center"><Award className="mx-auto mb-2 h-8 w-8 text-gold" /><p className="mb-4 muted">{t('سجّل دخولك بجوجل عشان تبدأ تجمع نقاط.', 'Sign in with Google to start collecting points.')}</p><button onClick={login} className="btn-wine">{t('دخول بجوجل', 'Sign in with Google')}</button></div>
+      ) : (
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
+          <div className="flex items-center gap-3">
+            {profile?.avatar_url && <img src={profile.avatar_url} alt="" width="48" height="48" className="h-12 w-12 rounded-full" referrerPolicy="no-referrer" />}
+            <div><p className="font-semibold">{profile?.full_name}</p><p className="text-sm muted">{t('رصيدك', 'Balance')}: <b className="font-display text-3xl text-wine dark:text-gold">{profile?.points_balance || 0}</b> = {fmt((profile?.points_balance || 0) * POINT_VALUE, lang)}</p></div>
+          </div>
+          <button onClick={() => go('/#products')} className="btn-wine">{t('استخدمها في طلب', 'Use them')}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NotFound() {
+  const { t } = useApp();
+  useEffect(() => setMeta({ title: t('الصفحة مش موجودة | العنابي', 'Not found | AL-3NABBE'), description: '', path: window.location.pathname }), []);
+  return <section className="mx-auto max-w-xl px-4 py-20 text-center"><h1 className="text-5xl">{t('الصفحة دي مش موجودة', 'Page not found')}</h1><Link to="/" className="btn-wine mt-6">{t('ارجع للرئيسية', 'Back home')}</Link></section>;
+}
+
+/* ---------- الفوتر ---------- */
+function Footer() {
+  const { t } = useApp();
+  return (
+    <footer className="mt-10 border-t border-cream-line py-10 dark:border-ink-line">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-6 px-4">
+        <div><p className="font-display text-3xl">{t('العنابي للعطور', 'AL-3NABBE')}</p><p className="text-sm muted">AL-3NABBÉ · {t('عطور مصرية بتركيبة خاصة', 'Egyptian house blends')}</p></div>
+        <div className="flex flex-wrap gap-2">
+          <a href={waLink()} target="_blank" rel="noopener" className="btn-ghost"><MessageCircle className="h-4 w-4" /><span dir="ltr">{STORE.whatsappDisplay}</span></a>
+          <a href={`https://www.instagram.com/${STORE.instagram}`} target="_blank" rel="noopener" className="btn-ghost"><Instagram className="h-4 w-4" />{STORE.instagram}</a>
+        </div>
+      </div>
+      <p className="mx-auto mt-6 max-w-6xl px-4 text-xs muted">© {new Date().getFullYear()} {t('العنابي. أسماء البراندات المذكورة للتوضيح بس، وعطورنا تركيبات خاصة مستوحاة منها ومش منتجات أصلية.', 'AL-3NABBE. Brand names are for reference only; our scents are original blends inspired by them.')}</p>
+    </footer>
   );
 }

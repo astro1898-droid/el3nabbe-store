@@ -1,14 +1,47 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>العنابي للعطور | EL3NABBE</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>العنابي للعطور — عطور مركّزة بتركيبة خاصة</title>
+    <meta name="description" content="العنابي براند عطور مصري. 29 عطر في 3 أحجام، تبدأ من 200 جنيه. اطلب أونلاين أو على واتساب، والتوصيل داخل القاهرة والجيزة." />
+    <link rel="canonical" href="https://el3nabbe-store.vercel.app/" />
+    <meta name="theme-color" content="#0d0809" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="العنابي للعطور" />
+    <meta property="og:locale" content="ar_EG" />
+    <meta property="og:title" content="العنابي للعطور — عطور مركّزة بتركيبة خاصة" />
+    <meta property="og:description" content="29 عطر في 3 أحجام، تبدأ من 200 جنيه. توصيل داخل القاهرة والجيزة." />
+    <meta property="og:url" content="https://el3nabbe-store.vercel.app/" />
+    <meta property="og:image" content="https://el3nabbe-store.vercel.app/img/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="preload" as="image" href="/img/hero.webp" fetchpriority="high" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Store",
+        "name": "العنابي للعطور",
+        "alternateName": "AL-3NABBE",
+        "url": "https://el3nabbe-store.vercel.app/",
+        "image": "https://el3nabbe-store.vercel.app/img/og.jpg",
+        "telephone": "+201112300242",
+        "priceRange": "200-500 EGP",
+        "areaServed": ["القاهرة", "الجيزة"],
+        "sameAs": ["https://www.instagram.com/el3nabbe_perfumes"]
+      }
+    </script>
+    <script>
+      try { if (localStorage.getItem('el3nabbe_theme') === 'light') document.documentElement.classList.remove('dark'); } catch (e) {}
+    </script>
   </head>
-  <body class="bg-[#0b0b0c] text-stone-100 font-['Cairo',sans-serif]">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

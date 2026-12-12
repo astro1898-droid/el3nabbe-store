@@ -2,7 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  background-color: #0d0d0f;
+@layer base {
+  html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-cream-soft text-ink font-sans antialiased; margin: 0; }
+  html.dark body { @apply bg-ink text-cream; }
+  h1, h2, h3 { @apply font-display; }
+  :focus-visible { outline: 2px solid #c0344b; outline-offset: 2px; }
 }
+
+@layer components {
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition active:scale-[.98]; }
+  .btn-wine { @apply btn bg-wine text-white shadow-lg shadow-wine/25 hover:bg-wine-light; }
+  .btn-ghost { @apply btn border border-cream-line text-ink hover:border-wine dark:border-ink-line dark:text-cream; }
+  .card { @apply rounded-3xl border border-cream-line bg-white dark:border-ink-line dark:bg-ink-soft; }
+  .chip { @apply inline-flex min-h-[40px] items-center rounded-full border px-4 text-sm transition; }
+  .chip-on { @apply chip border-wine bg-wine text-white; }
+  .chip-off { @apply chip border-cream-line text-ink/70 hover:border-wine dark:border-ink-line dark:text-cream/70; }
+  .muted { @apply text-ink/60 dark:text-cream/60; }
+  .field { @apply w-full min-h-[46px] rounded-2xl border border-cream-line bg-cream-soft px-4 text-[15px] outline-none focus:border-wine dark:border-ink-line dark:bg-ink; }
+  .eyebrow { @apply text-xs font-semibold tracking-[.2em] text-wine dark:text-gold; }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
