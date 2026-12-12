@@ -7,3 +7,5 @@ React + Vite + Tailwind، منشور على Vercel ومربوط بـ Supabase.
 - متغيرات Vercel المطلوبة: `VITE_SUPABASE_URL` و `VITE_SUPABASE_ANON_KEY`.
 - جداول Supabase المستخدمة: `profiles`, `orders`, `points_ledger`, `site_visits`.
 - `npm run build` بيعمل `public/sitemap.xml` تلقائيًا.
+- حماية النقاط والأسعار: شغّل `supabase/secure-orders.sql` مرة واحدة من Supabase SQL Editor.
+- التتبع (اختياري): ضيف `VITE_META_PIXEL_ID` و/أو `VITE_GA_ID` في متغيرات Vercel وأعد النشر.

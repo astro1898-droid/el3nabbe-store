@@ -2,9 +2,10 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { supabase } from './supabaseClient';
 import { PERFUMES, STORE, SIZES, OFFERS, OFFER_ENDS, BESTSELLER, NEW_ARRIVALS, REVIEWS, EN, bySlug, minPrice } from './data';
 import { noteEn } from './notes-en';
+import { initAnalytics, pageView, track } from './analytics';
 import {
   ShoppingBag, X, Plus, Minus, Search, Sun, Moon, Award, Compass, Package, LogOut,
-  MessageCircle, Instagram, Truck, Clock, Wallet, Check, ChevronLeft, Sparkles, RefreshCw, Gift,
+  MessageCircle, Instagram, Truck, Clock, Wallet, ShieldCheck, Check, ChevronLeft, Sparkles, RefreshCw, Gift,
 } from 'lucide-react';
 
 /* ---------- أدوات عامة ---------- */
@@ -99,6 +100,11 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d0809' : '#faf5ef');
   }, [theme]);
   useEffect(() => { document.body.style.overflow = cartOpen || picker ? 'hidden' : ''; }, [cartOpen, picker]);
+  useEffect(() => { initAnalytics(); }, []);
+  useEffect(() => { const id = setTimeout(() => pageView(path), 50); return () => clearTimeout(id); }, [path]);
+  useEffect(() => {
+    if (cartOpen && cart.length) track('InitiateCheckout', { value: cart.reduce((a, i) => a + i.price * i.qty, 0), items: cart.map((i) => i.slug || i.offerId) });
+  }, [cartOpen]);
 
   // Supabase: الدخول والنقاط والطلبات والزيارات
   useEffect(() => {
@@ -135,10 +141,12 @@ export default function App() {
     setCart((c) => (c.some((i) => i.key === key)
       ? c.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i))
       : [...c, { key, slug: p.slug, size, price: p.prices[size], qty: 1 }]));
+    track('AddToCart', { value: p.prices[size], items: [p.slug] });
     showToast(t(`اتضاف ${p.name} · ${size} مل`, `${p.latin} · ${size} ml added`), { label: t('شوف طلبك', 'View order'), run: () => setCartOpen(true) });
   };
   const addOffer = (offer, picks) => {
     setCart((c) => [...c, { key: `${offer.id}-${Date.now()}`, offerId: offer.id, picks, price: offer.price, qty: 1 }]);
+    track('AddToCart', { value: offer.price, items: [offer.id] });
     setPicker(null);
     showToast(t(`اتضافت ${offer.name}`, `${offer.nameEn} added`), { label: t('شوف طلبك', 'View order'), run: () => setCartOpen(true) });
   };
@@ -503,9 +511,10 @@ function DeliveryInfo() {
     [Truck, t('التوصيل', 'Delivery'), t('بنوصل للقاهرة والجيزة، وسعر التوصيل بنأكده معاك على واتساب قبل التجهيز.', 'We deliver in Cairo and Giza; we confirm the delivery fee with you on WhatsApp before preparing.')],
     [Clock, t('المدة', 'Timing'), t(`التجهيز والتوصيل بياخدوا ${STORE.deliveryDays}.`, 'Preparation and delivery take up to a week from your order.')],
     [Wallet, t('الدفع', 'Payment'), t('إنستاباي، أو اتصالات كاش، أو كاش عند الاستلام.', 'InstaPay, Etisalat Cash, or cash on delivery.')],
+    [ShieldCheck, t('الاستبدال', 'Exchanges'), t('لو العطر وصلك فيه عيب أو الزجاجة مكسورة، ابعتلنا صورة على واتساب وهنبدّله.', 'If your perfume arrives defective or the bottle is broken, send us a photo on WhatsApp and we will replace it.')],
   ];
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {rows.map(([I, h, d]) => (
         <div key={h} className="card flex gap-3 p-5"><I className="mt-1 h-5 w-5 shrink-0 text-wine dark:text-gold" /><div><h3 className="font-sans font-semibold">{h}</h3><p className="text-sm muted">{d}</p></div></div>
       ))}
@@ -656,24 +665,34 @@ function CartDrawer({ onClose }) {
     });
 
     let orderRef = '';
+    const address = `${form.zone} — ${form.address.trim()} | الدفع: ${form.payment}${form.notes ? ` | ملاحظات: ${form.notes}` : ''}`;
     if (supabase) {
       try {
-        const { data } = await supabase.from('orders').insert([{
-          user_id: profile?.id || null,
-          customer_name: form.name.trim(),
-          customer_phone: cleanPhone(form.phone),
-          shipping_address: `${form.zone} — ${form.address.trim()} | الدفع: ${form.payment}${form.notes ? ` | ملاحظات: ${form.notes}` : ''}`,
-          items, subtotal, discount, points_used: used, total, status: 'قيد التنفيذ',
-        }]).select();
-        if (data?.[0]) { orderRef = String(data[0].id).slice(0, 8); setOrders((o) => [data[0], ...o]); }
-        if (profile) {
-          const bal = (profile.points_balance || 0) - used + earned;
-          await supabase.from('profiles').update({ points_balance: bal }).eq('id', profile.id);
-          if (used > 0) await supabase.from('points_ledger').insert([{ user_id: profile.id, amount: -used, description: `استبدال نقاط لطلب بقيمة ${discount} جنيه` }]);
-          setProfile((p) => ({ ...p, points_balance: bal }));
+        // الطريقة الآمنة: Supabase بيحسب الأسعار والنقاط (بعد تشغيل supabase/secure-orders.sql)
+        const { data: res, error } = await supabase.rpc('place_order', {
+          p_name: form.name.trim(), p_phone: cleanPhone(form.phone), p_address: address, p_items: items, p_points_used: used,
+        });
+        if (!error && res) {
+          orderRef = String(res.id).slice(0, 8);
+          setOrders((o) => [res, ...o]);
+          if (profile) setProfile((p) => ({ ...p, points_balance: res.balance }));
+        } else if (error && (error.code === 'PGRST202' || /function/i.test(error.message || ''))) {
+          // الدالة لسه مش متضافة → الطريقة القديمة
+          const { data } = await supabase.from('orders').insert([{
+            user_id: profile?.id || null, customer_name: form.name.trim(), customer_phone: cleanPhone(form.phone),
+            shipping_address: address, items, subtotal, discount, points_used: used, total, status: 'قيد التنفيذ',
+          }]).select();
+          if (data?.[0]) { orderRef = String(data[0].id).slice(0, 8); setOrders((o) => [data[0], ...o]); }
+          if (profile) {
+            const bal = (profile.points_balance || 0) - used + earned;
+            await supabase.from('profiles').update({ points_balance: bal }).eq('id', profile.id);
+            if (used > 0) await supabase.from('points_ledger').insert([{ user_id: profile.id, amount: -used, description: `استبدال نقاط لطلب بقيمة ${discount} جنيه` }]);
+            setProfile((p) => ({ ...p, points_balance: bal }));
+          }
         }
       } catch (_) { /* الطلب لسه هيتبعت على واتساب */ }
     }
+    track('Lead', { value: total, items: cart.map((i) => i.slug || i.offerId) });
 
     const lines = items.map((i) => `• ${i.nameAr}${i.chosenSize !== 'offer' ? ` (${i.chosenSize.replace('ml', ' مل')})` : ''} × ${i.qty} = ${i.price * i.qty} جنيه`).join('\n');
     const msg = [
